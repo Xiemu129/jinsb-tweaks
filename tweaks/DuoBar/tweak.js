@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.17';
+const ring = true, build = 'Ring 1.1.18';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -63,7 +63,9 @@ function masks(percent,wifi,cell,showPercent=true,second=-1,charging=false) {
   const gap=bolt?(percent===100?10.1:percent<10?7.2:9.4):percent===100?8.55:percent<10?4.35:7.15;
   // Measure the visible sweep on the centerline, excluding the label notch.
   const right=percent>50;
-  const leftInset=bolt && percent>=10 && percent<100 ? .9 : 0;
+  // The diagonal of a leading 7 leaves extra space beside the arc.
+  const leadingSeven=percent>=70 && percent<80;
+  const leftInset=bolt && percent>=10 && percent<100 ? (leadingSeven?1.4:.9) : 0;
   const notch=right?gap:gap-leftInset;
   let start=0, end=90;
   if (ring && showPercent) for (let n=0;n<12;n++) {

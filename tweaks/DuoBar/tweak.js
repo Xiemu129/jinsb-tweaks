@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.1';
+const ring = true, build = 'Ring 1.1.2';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -31,7 +31,8 @@ function png(rows) {
     chunk('PLTE',Array(48).fill(255)),chunk('tRNS',Array.from({length:16},(_,i)=>17*i)),
     chunk('IDAT',z),chunk('IEND',[])));
 }
-function masks(percent,wifi,cell,showPercent=true) {
+function masks(percent,wifi,cell,showPercent=true,second=-1) {
+  const dual=ring && second>=0;
   const ink=[],charge=[],wireless=[];
   const coverage=d=>Math.min(1,Math.max(0,.5-scale*d));
   const dot=(x,y,r)=>coverage(Math.sqrt(x*x+y*y)-r);
@@ -55,10 +56,18 @@ function masks(percent,wifi,cell,showPercent=true) {
       }
       const active=percent>0 && progress<=percent/100;
       let fg=active?0:outline*.29;
-      for (let k=0;k<4;k++) {
-        const offset=(k-1.5)*(ring?5.35:5);
-        const cy=ring ? (k===0 || k===3 ? 30 : 31.8) : 19.8;
-        fg=Math.max(fg,dot(dx-offset,y-cy,ring?1.52:1.34)*(k<cell?1:.32));
+      // Both rows follow the lower arc. Preserve the original single-line geometry.
+      if (y>24 || !ring) for (let k=0;k<4;k++) {
+        const offset=(k-1.5)*(dual?4.9:ring?5.35:5);
+        const edge=k===0 || k===3;
+        const cy=ring ? (edge?30:31.8) : 19.8;
+        if (dual) {
+          fg=Math.max(fg,
+            dot(dx-offset,y-(cy-3.5),1.27)*(k<cell?1:.32),
+            dot(dx-offset,y-cy,1.27)*(k<second?1:.32));
+        } else {
+          fg=Math.max(fg,dot(dx-offset,y-cy,ring?1.52:1.34)*(k<cell?1:.32));
+        }
       }
       let signalInk=0;
       if (wifi>=0) {
@@ -107,6 +116,19 @@ function signal(entry,max) {
   const n=entry.displayValue();
   requireValue(Number.isInteger(n) && n>=0 && n<=max,'unexpected signal strength');
   return n;
+}
+// An enabled line with zero bars still occupies its own row. Some devices
+// expose a disabled placeholder for the second line even with one SIM.
+function lineLevels(data,primary) {
+  const other=optional(data,'secondaryCellularEntry');
+  const first=primary?signal(primary,4):-1;
+  let second=-1;
+  if (optional(other,'isEnabled')) {
+    const bars=optional(other,'displayValue');
+    if (Number.isInteger(bars) && bars>=0 && bars<=4) second=bars;
+  }
+  if (first<0 && second>=0) return {cell:second,second:-1,entry:other};
+  return {cell:first,second,entry:primary};
 }
 // The badge is iOS presentation data, not a mapping from radio technology.
 // Read only network views. Never treat arbitrary status text as a badge.
@@ -435,7 +457,9 @@ function update(item) {
   if (bar.isHidden()) return;
   const data=requireValue(optional(bar,'currentData') || optional(bar,'currentAggregatedData'),'status data unavailable');
   const wifiEntry=optional(data,'wifiEntry');
-  const wifi=wifiEntry?signal(wifiEntry,3):-1, cellEntry=data.cellularEntry(), cell=signal(cellEntry,4);
+  const wifi=wifiEntry?signal(wifiEntry,3):-1;
+  const primary=optional(data,'cellularEntry');
+  const {cell,second,entry:cellEntry}=lineLevels(data,primary);
   if (needsNativeBar(data,cellEntry)) { item.mode=null; return restore(item); }
   const type=wifi<0 && cell>=0?optional(cellEntry,'type'):null;
   const level=battery.chargePercent();
@@ -455,7 +479,7 @@ function update(item) {
     requireValue(other.isHidden(),'another DuoBar is active');
     other.removeFromSuperview();
   }
-  const mode=[wifi>=0,cell>=0].join(':');
+  const mode=[wifi>=0,cell>=0,second>=0].join(':');
   // The label can be inserted one layout pass after a network switch.
   if (mode!==item.mode || type!==item.radioType) item.waitForLabel=wifi<0 && cell>=0;
   if (mode!==item.mode || type!==item.radioType || item.rescan || item.signals.some(s=>!s.v.window())) {
@@ -500,11 +524,11 @@ function update(item) {
   const {panel,images,label,network,wireless}=item.ui;
   if (wifi<0 && !radio) radio=(cell>=0 && systemBadge(item.owners,type)) || '—';
   if (radio) fitBadge(item.ui,radioNode,badge || {text:radio,labels:[]});
-  const bitmapKey=[pct,wifi,cell,showPercent].join(':');
+  const bitmapKey=[pct,wifi,cell,second,showPercent].join(':');
   const key=[bitmapKey,charging,radio].join(':');
   if (item.key!==key || !item.attached) {
     if (cachedKey!==bitmapKey) {
-      cachedImages=masks(pct,wifi,cell,showPercent).map(data=>data?image(data):null);
+      cachedImages=masks(pct,wifi,cell,showPercent,second).map(data=>data?image(data):null);
       cachedKey=bitmapKey;
     }
     images.forEach((v,i)=>v.setImage_(cachedImages[i]));
@@ -533,6 +557,8 @@ function update(item) {
   }
   item.error=null;
   item.wifi=wifi;
+  item.cell=cell;
+  item.second=second;
   item.radioType=type;
   item.radioNode=radioNode;
   // A new badge can arrive after the cellular entry during a transition.
@@ -638,8 +664,12 @@ every(.4,()=>{
       if (!data) continue;
       const entry=optional(data,'wifiEntry');
       const connected=entry && optional(entry,'isEnabled');
-      const cellular=optional(data,'cellularEntry');
+      let lines;
+      try { lines=lineLevels(data,optional(data,'cellularEntry')); }
+      catch (_) { continue; }
+      const cellular=lines.entry;
       let changed=needsNativeBar(data,cellular) || !!connected!==(item.wifi>=0) || (connected && optional(entry,'displayValue')!==item.wifi);
+      changed=changed || lines.cell!==item.cell || lines.second!==item.second;
       if (!connected && !changed) {
         const type=optional(cellular,'isEnabled')?optional(cellular,'type'):null;
         const n=item.radioNode;

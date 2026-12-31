@@ -16,12 +16,12 @@
   {
    "id": "com.xiemu.duobar",
    "name": "DuoBar",
-   "version": "1.1.1",
+   "version": "1.1.2",
    "author": "Lober26",
-   "description": "DuoBar Ring combines battery level, Wi-Fi and cellular signal on the right side of the status bar. Adjust the gap from Dynamic Island or lock the position. Inspired by DuoBar by 34306. Enable only one style at a time.",
    "section": "Status Bar",
-   "file": "packages/com.xiemu.duobar-1.1.1.json",
-   "sha256": "95e7ffc1558311731c343abc6ff07dd2db6a3f4a5e5f13233e7fa4ad30aec75a"
+   "description": "DuoBar combines battery level, Wi-Fi and cellular signal. One row per active line, up to two rows. Inspired by DuoBar by 34306. Enable only one style at a time.",
+   "file": "packages/com.xiemu.duobar-1.1.2.json",
+   "sha256": "f67bac5dc0670c32233dae786c4f860e655c413b8db198a758959ac69e9e45e6"
   }
  ],
  "icon": "icon.png"

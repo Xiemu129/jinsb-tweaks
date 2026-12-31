@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.6';
+const ring = true, build = 'Ring 1.1.7';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -299,20 +299,31 @@ function fitBadge(ui,node,badge) {
         const rich=source.attributedText();
         if (!rich || !rich.length()) throw Error('no attributed string');
         const frame=source.convertRect_toView_(source.bounds(),node.v);
-        return {rich,frame};
+        // A source view may include padding or a transient animation offset.
+        // Measure its text, keeping only the vertical relationship of the suffix.
+        const size=optional(rich,'size');
+        const measured=size && size[0]>0 && size[0]<96 && size[1]>0 && size[1]<48;
+        return {rich,w:measured?size[0]:frame[2],h:measured?size[1]:frame[3],
+                mid:frame[1]+frame[3]/2};
       });
-      const left=Math.min(...runs.map(r=>r.frame[0])), top=Math.min(...runs.map(r=>r.frame[1]));
-      const w=Math.max(...runs.map(r=>r.frame[0]+r.frame[2]))-left;
-      const h=Math.max(...runs.map(r=>r.frame[1]+r.frame[3]))-top;
-      if (w>0 && h>0 && w<96 && h<48) {
+      const main=runs[0], suffix=runs[1];
+      const gap=suffix?Math.min(.8,main.h*.05):0;
+      const w=main.w+(suffix?gap+suffix.w:0);
+      const h=Math.max(...runs.map(r=>r.h));
+      if (runs.every(r=>r.w>0 && r.h>0) && w<96 && h<48) {
         const f=Math.min(22/w,12/h,1);
-        runs.forEach(({rich,frame:[x,y,rw,rh]},i)=>{
+        let left=11-w*f/2;
+        runs.forEach(({rich,w:rw,h:rh,mid},i)=>{
           const l=ui.badgeLabels[i];
-          l.setBounds_([0,0,rw,rh]);
-          l.setCenter_([11+f*(x-left+(rw-w)/2),6+f*(y-top+(rh-h)/2)]);
+          const limit=(12-rh*f)/2;
+          const shift=i?Math.max(-limit,Math.min(limit,(mid-main.mid)*f)):0;
+          l.setBounds_([0,0,Math.ceil(rw),Math.ceil(rh)]);
+          l.setCenter_([left+rw*f/2,6+shift]);
+          left+=(rw+gap)*f;
           l.setTransform_([f,0,0,f,0,0]);
-          l.setNumberOfLines_(0);
+          l.setNumberOfLines_(i?0:1);
           l.setAttributedText_(rich);
+          l.setTextAlignment_(1);
           l.setHidden_(false);
         });
         return;
@@ -610,7 +621,9 @@ function update(item) {
     }
     label.setText_(String(pct)+(ring?'':'%'));
     label.setHidden_(!showPercent);
-    network.setCenter_(ring?[17,showPercent?17.5:16]:[showPercent?46:31,10]);
+    // Center between the battery readout and the upper signal row.
+    const badgeY=(showPercent?17.5:16)-(second>=0?1:0);
+    network.setCenter_(ring?[width/2,badgeY]:[showPercent?46:31,10]);
     switchGlyph(item,radio,cachedImages[2]);
     item.key=key;
   }

@@ -5,12 +5,12 @@
   {
    "id": "com.user.ipaddock",
    "name": "iPad Dock",
-   "version": "1.1",
+   "version": "1.2",
    "author": "user",
    "description": "Force the iPad-style floating dock on iPhone.",
    "section": "Dock",
-   "file": "packages/com.user.ipaddock-1.1.json",
-   "sha256": "86532b4d7f77e9ee7b7ca07a4a32318431d84e4b8771abdf9fcc53dabc5392b7",
+   "file": "packages/com.user.ipaddock-1.2.json",
+   "sha256": "09b5ac8e28381048ad1e72860333d129a62c8f3f26994ba27b6284e51b0b5b99",
    "icon": "icons/com.user.ipaddock.png"
   }
  ],

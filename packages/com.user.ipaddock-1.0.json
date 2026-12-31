@@ -1,0 +1,27 @@
+{
+ "id": "com.user.ipaddock",
+ "name": "iPad Dock",
+ "version": "1.0",
+ "author": "user",
+ "description": "Force the iPad-style floating dock on iPhone.",
+ "section": "Dock",
+ "prefs": [
+  {
+   "key": "recents",
+   "title": "Show recent apps",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "applibrary",
+   "title": "Show App Library",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "title": "Turn on in the Tweaks tab, then respring / re-inject if the dock does not appear.",
+   "kind": "note"
+  }
+ ],
+ "script": "// iPad Dock - force the iPad-style floating dock on iPhone.\n// SpringBoard decides whether the floating dock exists by asking\n// +[SBFloatingDockController isFloatingDockSupported]. Answer YES and enable\n// the two iPad dock features. always() works on every thread and costs nothing.\nconst turnSupported = always(\"+SBFloatingDockController\", \"isFloatingDockSupported\", 1);\nconst turnRecents = always(\"SBFloatingDockDefaults\", \"recentsEnabled\", 1);\nconst turnAppLibrary = always(\"SBFloatingDockDefaults\", \"appLibraryEnabled\", 1);\n\nfunction applyPrefs() {\n  turnRecents(!!pref(\"recents\"));\n  turnAppLibrary(!!pref(\"applibrary\"));\n}\n\napplyPrefs();\nonPrefs(applyPrefs);\nonSwitch(function (on) {\n  log(\"iPad Dock switched \" + (on ? \"on\" : \"off\"));\n});\nlog(\"iPad Dock loaded: supported hook = \" + !!turnSupported + \", recents = \" + !!turnRecents + \", app library = \" + !!turnAppLibrary);\n"
+}

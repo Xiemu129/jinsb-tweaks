@@ -1,0 +1,27 @@
+{
+ "id": "com.user.ipaddock",
+ "name": "iPad Dock",
+ "version": "1.2",
+ "author": "user",
+ "description": "Force the iPad-style floating dock on iPhone.",
+ "section": "Dock",
+ "prefs": [
+  {
+   "key": "recents",
+   "title": "Show recent apps",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "applibrary",
+   "title": "Show App Library",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "title": "Turn on in the Tweaks tab, then respring / re-inject if the dock does not appear.",
+   "kind": "note"
+  }
+ ],
+ "script": "// iPad Dock v1.2 - diagnostics for the real floating-dock switch on iOS 27.\nconst ctl = cls(\"SBFloatingDockController\");\nconst defs = cls(\"SBFloatingDockDefaults\");\nlog(\"load: controller=\" + (ctl ? \"yes\" : \"no\") + \" defaults=\" + (defs ? \"yes\" : \"no\"));\nif (ctl) log(\"supported=\" + String(ctl.isFloatingDockSupported()));\n\nconst turnSupported = always(\"+SBFloatingDockController\", \"isFloatingDockSupported\", 1);\nconst turnRecents = always(\"SBFloatingDockDefaults\", \"recentsEnabled\", 1);\nconst turnAppLibrary = always(\"SBFloatingDockDefaults\", \"appLibraryEnabled\", 1);\nfunction applyPrefs() { turnRecents(!!pref(\"recents\")); turnAppLibrary(!!pref(\"applibrary\")); }\napplyPrefs();\nonPrefs(applyPrefs);\nonSwitch(function (on) { log(\"switch=\" + on); });\n\nconst classes = [\n  \"SBFloatingDockController\", \"SBFloatingDockDefaults\", \"SBFloatingDockViewController\",\n  \"SBFloatingDockView\", \"SBDockView\", \"SBIconController\", \"SBHIconManager\",\n  \"SBHomeScreenController\", \"SBWindowScene\", \"SBRootFolderController\", \"SBRootFolderView\"\n];\nconst pat = /(dock|Dock|init|shared|present|dismiss|enabled|supported|recents|library|platter|rootFolder)/;\nfor (const name of classes) {\n  const c = cls(name);\n  if (!c) { log(\"CLASS \" + name + \": missing\"); continue; }\n  try {\n    const desc = String(c._shortMethodDescription());\n    const lines = desc.split(\"\\n\").filter(l => pat.test(l));\n    log(\"CLASS \" + name + \": \" + lines.length + \" related methods\");\n    for (const line of lines.slice(0, 180)) log(\"  \" + line.trim().slice(0, 260));\n  } catch (e) { log(\"CLASS \" + name + \" dump failed: \" + e); }\n}\n"
+}

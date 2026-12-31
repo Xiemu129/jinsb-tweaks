@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.13';
+const ring = true, build = 'Ring 1.1.14';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -79,7 +79,7 @@ function masks(percent,wifi,cell,showPercent=true,second=-1,charging=false) {
         outline=dot(Math.abs(dx)-14.6*Math.cos(rad),dy-14.6*Math.sin(rad),1.26);
         if (showPercent && y<10) {
           // The digit side needs less clearance than the slanted bolt.
-          const inset=bolt && dx<0 && percent>=10 && percent<100 ? .75 : 0;
+          const inset=bolt && dx<0 && percent>=10 && percent<100 ? .9 : 0;
           const d=Math.max(0,Math.abs(dx)-(gap-inset-3.2));
           outline=Math.min(outline,coverage(3.2-Math.hypot(d,y-4.45)));
         }

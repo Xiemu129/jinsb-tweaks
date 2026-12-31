@@ -16,12 +16,12 @@
   {
    "id": "com.xiemu.duobar",
    "name": "DuoBar",
-   "version": "1.1.9",
+   "version": "1.1.10",
    "author": "Lober26",
    "section": "Status Bar",
    "description": "DuoBar combines battery level, Wi-Fi and cellular signal. One row per active line, up to two rows. Inspired by DuoBar by 34306. Enable only one style at a time.",
-   "file": "packages/com.xiemu.duobar-1.1.9.json",
-   "sha256": "33e61dbec962b1cb0359210da3f59d123e1583a51c6ed0cdcdaf0e526f12e964"
+   "file": "packages/com.xiemu.duobar-1.1.10.json",
+   "sha256": "f2e21b0075bb50eca2d2428ca9c7556aa3b62c217ffbdb2a20a8d829d64b7a10"
   }
  ],
  "icon": "icon.png"

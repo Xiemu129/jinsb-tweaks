@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.9';
+const ring = true, build = 'Ring 1.1.10';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -397,6 +397,7 @@ function mount(item,host) {
   const panel=item.ui.panel;
   if (panel.superview()?.isEqual_(host)) return;
   unpin(item);
+  if (panel.isHidden()) panel.setHidden_(false);
   host.addSubview_(panel);
   requireValue(panel.window() && !panel.isHidden(),'indicator not attached');
 }
@@ -537,7 +538,9 @@ function update(item) {
     item.detached=true;
     return restore(item);
   }
-  if (bar.isHidden()) { item.rescan=true; return; }
+  // Prepare a covered bar while its geometry and data are already usable.
+  // Never change visibility of the bar itself.
+  if (bar.isHidden()) item.rescan=true;
   const data=optional(bar,'currentData') || optional(bar,'currentAggregatedData');
   if (!data && grace(item)) return;
   requireValue(data,'status data unavailable');
@@ -754,14 +757,13 @@ function toggle(on) {
   if (!items.length) log('DuoBar: waiting for status battery');
   refresh();
 }
-// Repair visibility in the same layout pass. Avoid full scans, image drawing
-// and geometry changes here: they could trigger another layout pass.
+// Coalesce follow-up measurements. Initial mounting never waits for this timer.
 let queued=new Set();
 function settle(item) {
   if (queued.has(item)) return;
   const batch=queued;
   batch.add(item);
-  after(.06,()=>{
+  after(.016,()=>{
     batch.delete(item);
     if (enabled && batch===queued && items.includes(item)) {
       item.rescan=true;
@@ -770,12 +772,14 @@ function settle(item) {
   });
 }
 function repair(item) {
-  if (item.busy || item.detached || !item.attached) return;
-  const panel=item.ui.panel;
-  if (!panel.isDescendantOfView_(item.bar) || !barConnected(item)) {
-    settle(item);
+  if (item.busy || item.detached || !barConnected(item)) return;
+  if (!item.attached || !item.ui.panel.isDescendantOfView_(item.bar)) {
+    item.rescan=true;
+    refresh([item]);
+    if (!item.attached && !item.pending) settle(item);
     return;
   }
+  const panel=item.ui.panel;
   item.busy=true;
   try {
     let changed=false;
@@ -798,14 +802,28 @@ const watching=hook('_UIBatteryView','didMoveToWindow',(battery,orig)=>{
   else refresh([item]);
   settle(item);
 });
+// A replacement battery may gain a window before it has a status-bar
+// ancestor. Its first layout is another opportunity to claim the new bar.
+hook('_UIBatteryView','layoutSubviews',(battery,orig)=>{
+  orig();
+  if (!enabled || !battery.window()) return;
+  const known=items.find(i=>!i.detached && i.battery.isEqual_(battery));
+  if (known && known.busy) return;
+  const item=known && battery.isDescendantOfView_(known.bar)?known:track(battery);
+  if (item) repair(item);
+});
+function repairBar(bar) {
+  for (const item of items) {
+    if (!item.busy && !item.detached && item.bar.isEqual_(bar)) repair(item);
+  }
+}
+hook('STUIStatusBar','setHidden:',(bar,orig,hidden)=>{
+  if (enabled && !hidden) repairBar(bar);
+  orig();
+});
 hook('STUIStatusBar','layoutSubviews',(bar,orig)=>{
   orig();
-  if (!enabled) return;
-  for (const item of items) {
-    if (item.busy || item.detached || !item.bar.isEqual_(bar)) continue;
-    if (item.attached) repair(item);
-    else if (!bar.isHidden() && !item.pending) settle(item);
-  }
+  if (enabled) repairBar(bar);
 });
 onPrefs(()=>{ if (enabled) { settings(); refresh(); } });
 onSwitch(toggle);

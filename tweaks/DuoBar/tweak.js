@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.8';
+const ring = true, build = 'Ring 1.1.9';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -35,9 +35,9 @@ function png(rows) {
 // template mask, so it follows the status bar tint without font substitution.
 function chargeLayout(percent) {
   const digits=percent===100?13.3:percent<10?6.3:11.7;
-  const gap=.45, w=percent===100?4.55:5.1, h=percent===100?6.9:7.6;
-  const x=(width-digits-gap-w)/2;
-  return {frame:[x,0,digits,10], left:x+digits+gap, top:5-h/2,w,h};
+  const w=percent===100?4.55:5.1, h=percent===100?6.9:7.6;
+  const x=(width-digits-w)/2;
+  return {frame:[x,0,digits,10], left:x+digits, top:5-h/2,w,h};
 }
 // Solid slanted bolt with a broad waist. Supersample only its small bounding box.
 function boltAlpha(x,y,b) {
@@ -624,6 +624,8 @@ function update(item) {
     }
     images.forEach((v,i)=>v.setImage_(cachedImages[i]));
     if (ring) {
+      // Let the digit's own side bearing separate it from the bolt.
+      label.setTextAlignment_(charging?2:1);
       label.setFrame_(charging?chargeLayout(pct).frame:[6,-.55,22,10]);
       const font=cls('UIFont');
       let face;

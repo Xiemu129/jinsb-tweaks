@@ -12,6 +12,16 @@
    "file": "packages/com.user.ipaddock-3.2.json",
    "sha256": "5835903e17af092ff62faecaabfe16af73b221efc12d091d5c3639d57bf06e39",
    "icon": "icons/com.user.ipaddock.png"
+  },
+  {
+   "id": "com.xiemu.duobar",
+   "name": "DuoBar",
+   "version": "1.1.1",
+   "author": "Lober26",
+   "section": "Status Bar",
+   "description": "DuoBar Ring combines battery level, Wi-Fi and cellular signal on the right side of the status bar. Adjust the gap from Dynamic Island or lock the position. Inspired by DuoBar by 34306. Enable only one style at a time.",
+   "file": "packages/com.xiemu.duobar-1.1.1.json",
+   "sha256": "95e7ffc1558311731c343abc6ff07dd2db6a3f4a5e5f13233e7fa4ad30aec75a"
   }
  ],
  "icon": "icon.png"

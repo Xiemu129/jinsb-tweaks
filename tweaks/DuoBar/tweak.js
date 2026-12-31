@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.12';
+const ring = true, build = 'Ring 1.1.13';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -399,7 +399,6 @@ function mount(item,host) {
   const panel=item.ui.panel;
   if (panel.superview()?.isEqual_(host)) return;
   unpin(item);
-  if (panel.isHidden()) panel.setHidden_(false);
   host.addSubview_(panel);
   requireValue(panel.window() && !panel.isHidden(),'indicator not attached');
 }
@@ -521,31 +520,15 @@ function restore(item) {
   if (item.ui) item.ui.panel.removeFromSuperview();
   item.attached=false;
 }
-// UIKit can briefly detach a status bar or clear its data during transitions.
-// Keep the last complete layout through transient gaps, but never indefinitely.
-function barConnected(item) {
-  return item.bar.window() && item.battery.window() && item.battery.isDescendantOfView_(item.bar);
-}
-function grace(item) {
-  if (!item.attached) return false;
-  if (!item.deadline) item.deadline=Date.now()+850;
-  if (Date.now()>=item.deadline) return false;
-  retry(item);
-  return true;
-}
 function update(item) {
   const {bar,battery}=item;
-  if (!barConnected(item)) {
-    if (grace(item)) return;
+  if (!bar.window() || !battery.window() || !battery.isDescendantOfView_(bar)) {
     item.detached=true;
     return restore(item);
   }
-  // Prepare a covered bar while its geometry and data are already usable.
-  // Never change visibility of the bar itself.
-  if (bar.isHidden()) item.rescan=true;
-  const data=optional(bar,'currentData') || optional(bar,'currentAggregatedData');
-  if (!data && grace(item)) return;
-  requireValue(data,'status data unavailable');
+  // Keep the replacement mounted while UIKit temporarily hides the whole bar.
+  if (bar.isHidden()) return;
+  const data=requireValue(optional(bar,'currentData') || optional(bar,'currentAggregatedData'),'status data unavailable');
   const wifiEntry=optional(data,'wifiEntry');
   const wifi=wifiEntry?signal(wifiEntry,3):-1;
   const primary=optional(data,'cellularEntry');
@@ -561,10 +544,9 @@ function update(item) {
   const [, ,bw,bh]=bar.bounds();
   const [bx,by,w,h]=battery.convertRect_toView_(battery.bounds(),bar);
   const valid=w>=15 && w<=48 && h>=8 && h<=24 && bx>bw*.52 && bx+w<=bw+1;
-  if (!valid && grace(item)) return;
+  if (!valid && item.attached && !item.retrying) return retry(item);
   requireValue(valid,'battery position');
-  // position() will remount the same panel without briefly revealing the originals.
-  if (item.attached && !item.ui.panel.isDescendantOfView_(bar)) unpin(item);
+  if (item.attached && !item.ui.panel.isDescendantOfView_(bar)) restore(item);
   if (!item.attached && battery.isHidden()) return;
   const other=bar.viewWithTag_(tag);
   if (!item.attached && other) {
@@ -608,8 +590,7 @@ function update(item) {
   }
   if ((wifi>=0 && !found.has('wifi')) || (cell>=0 && !found.has('cell'))) {
     item.mode=null;
-    if (grace(item)) return;
-    if (!item.retrying && !item.attached) return retry(item);
+    if (!item.retrying) return retry(item);
     throw Error('signal views unavailable: '+item.signals.map(s=>s.kind).join(','));
   }
   item.cellViews=cellViews.sort((a,b)=>a.mid-b.mid).map(row=>row.v);
@@ -680,7 +661,6 @@ function update(item) {
     }
     if (!v.isHidden()) v.setHidden_(true);
   }
-  item.deadline=0;
   item.error=null;
   item.wifi=wifi;
   item.cell=cell;
@@ -702,7 +682,7 @@ function update(item) {
   }
 }
 function retry(item) {
-  if (item.pending) return;
+  if (item.pending || item.retrying) return;
   item.pending=true;
   after(.16,()=>{
     if (!enabled || !items.includes(item)) return;
@@ -713,14 +693,12 @@ function retry(item) {
 }
 function refresh(list=items) {
   for (const item of list) {
-    if (item.busy || item.detached) continue;
-    item.busy=true;
     try { update(item); }
     catch (e) {
       restore(item);
       if (item.error!==String(e)) log('DuoBar: '+e);
       item.error=String(e);
-    } finally { item.busy=false; }
+    }
   }
   items=items.filter(item=>!item.detached || item.hidden.size);
 }
@@ -729,27 +707,15 @@ function track(battery) {
   if (!battery.window()) return;
   for (const item of items) {
     if (!battery.isEqual_(item.battery)) continue;
-    if (battery.isDescendantOfView_(item.bar)) {
-      item.detached=false;
-      item.rescan=true;
-      return item;
-    }
+    if (battery.isDescendantOfView_(item.bar)) return;
     restore(item);
     item.detached=true;
   }
   let bar=battery.superview();
   for (let i=0; bar && i<14; i++,bar=bar.superview()) {
     if (!/^<STUIStatusBar:/.test(String(bar)) && !bar.isKindOfClass_('STUIStatusBar')) continue;
-    // Retire a replaced battery before the new one takes ownership of the bar.
-    for (const previous of items) {
-      if (previous.bar.isEqual_(bar) && !barConnected(previous)) {
-        previous.detached=true;
-        restore(previous);
-      }
-    }
-    const item={bar,battery,hidden:new Set()};
-    items.push(item);
-    return item;
+    items.push({bar,battery,hidden:new Set()});
+    break;
   }
 }
 function discover() {
@@ -771,73 +737,25 @@ function toggle(on) {
   if (!items.length) log('DuoBar: waiting for status battery');
   refresh();
 }
-// Coalesce follow-up measurements. Initial mounting never waits for this timer.
+// Batch moves at the first available timer tick, then check the final layout.
 let queued=new Set();
-function settle(item) {
-  if (queued.has(item)) return;
-  const batch=queued;
-  batch.add(item);
-  after(.016,()=>{
-    batch.delete(item);
-    if (enabled && batch===queued && items.includes(item)) {
-      item.rescan=true;
-      refresh([item]);
-    }
-  });
-}
-function repair(item) {
-  if (item.busy || item.detached || !barConnected(item)) return;
-  if (!item.attached || !item.ui.panel.isDescendantOfView_(item.bar)) {
-    item.rescan=true;
-    refresh([item]);
-    if (!item.attached && !item.pending) settle(item);
-    return;
-  }
-  const panel=item.ui.panel;
-  item.busy=true;
-  try {
-    let changed=false;
-    if (panel.isHidden()) { panel.setHidden_(false); changed=true; }
-    for (const v of item.hidden) {
-      if (!v.isHidden() && v.isDescendantOfView_(item.bar)) {
-        v.setHidden_(true);
-        changed=true;
-      }
-    }
-    if (changed) settle(item);
-  } finally { item.busy=false; }
-}
 const watching=hook('_UIBatteryView','didMoveToWindow',(battery,orig)=>{
   orig();
-  if (!enabled || !battery.window()) return;
-  const item=track(battery);
-  if (!item || item.busy) return;
-  if (item.attached && item.ui.panel.isDescendantOfView_(item.bar)) repair(item);
-  else refresh([item]);
-  settle(item);
-});
-// A replacement battery may gain a window before it has a status-bar
-// ancestor. Its first layout is another opportunity to claim the new bar.
-hook('_UIBatteryView','layoutSubviews',(battery,orig)=>{
-  orig();
-  if (!enabled || !battery.window()) return;
-  const known=items.find(i=>!i.detached && i.battery.isEqual_(battery));
-  if (known && known.busy) return;
-  const item=known && battery.isDescendantOfView_(known.bar)?known:track(battery);
-  if (item) repair(item);
-});
-function repairBar(bar) {
-  for (const item of items) {
-    if (!item.busy && !item.detached && item.bar.isEqual_(bar)) repair(item);
-  }
-}
-hook('STUIStatusBar','setHidden:',(bar,orig,hidden)=>{
-  if (enabled && !hidden) repairBar(bar);
-  orig();
-});
-hook('STUIStatusBar','layoutSubviews',(bar,orig)=>{
-  orig();
-  if (enabled) repairBar(bar);
+  if (!enabled) return;
+  const session=generation;
+  const batch=queued;
+  if (batch.has(battery)) return;
+  batch.add(battery);
+  if (batch.size>1) return;
+  after(.02,()=>{
+    if (queued===batch) queued=new Set();
+    if (!enabled || session!==generation) return;
+    for (const v of batch) {
+      try { track(v); } catch (e) { log('DuoBar: '+e); }
+    }
+    refresh();
+    after(.18,()=>{ if (enabled && session===generation) refresh(); });
+  });
 });
 onPrefs(()=>{ if (enabled) { settings(); refresh(); } });
 onSwitch(toggle);
@@ -850,11 +768,6 @@ every(.4,()=>{
   if (++probe%10) {
     for (const item of items) {
       if (!item.attached || item.pending) continue;
-      if (!barConnected(item) || !item.ui.panel.isDescendantOfView_(item.bar)) {
-        refresh([item]);
-        continue;
-      }
-      if (!item.battery.isHidden() || item.ui.panel.isHidden()) repair(item);
       const data=optional(item.bar,'currentData') || optional(item.bar,'currentAggregatedData');
       if (!data) continue;
       const entry=optional(data,'wifiEntry');

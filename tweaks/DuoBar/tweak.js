@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.3';
+const ring = true, build = 'Ring 1.1.4';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -559,8 +559,6 @@ function update(item) {
       cachedKey=bitmapKey;
     }
     images.forEach((v,i)=>v.setImage_(cachedImages[i]));
-    const colors=cls('UIColor');
-    images[1].setTintColor_(pct<=20 && !charging ? colors.systemRedColor() : colors.systemGreenColor());
     if (ring) {
       label.setFrame_(charging?chargeLayout(pct).frame:[6,0,22,10]);
       const font=cls('UIFont');
@@ -574,6 +572,9 @@ function update(item) {
     switchGlyph(item,radio,cachedImages[2]);
     item.key=key;
   }
+  // Foreground tint may change independently of the battery bitmap.
+  images[1].setTintColor_(charging ? cls('UIColor').systemGreenColor() :
+    pct<=20 ? cls('UIColor').systemRedColor() : tint);
   images[0].setTintColor_(tint);
   label.setTextColor_(tint);
   for (const l of item.ui.badgeLabels) l.setTextColor_(tint);

@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.14';
+const ring = true, build = 'Ring 1.1.15';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -645,6 +645,7 @@ function update(item) {
   }
   // Foreground tint may change independently of the battery bitmap.
   images[1].setTintColor_(charging ? cls('UIColor').systemGreenColor() :
+    lowPower ? cls('UIColor').systemYellowColor() :
     pct<=20 ? cls('UIColor').systemRedColor() : tint);
   images[0].setTintColor_(tint);
   label.setTextColor_(tint);
@@ -723,6 +724,11 @@ function discover() {
     try { track(battery); } catch (e) { log('DuoBar: '+e); }
   }
 }
+let lowPower=false;
+function readLowPower() {
+  try { return !!cls('NSProcessInfo').processInfo().isLowPowerModeEnabled(); }
+  catch (_) { return false; }
+}
 function toggle(on) {
   queued=new Set();
   enabled=on;
@@ -731,6 +737,7 @@ function toggle(on) {
   items.forEach(restore);
   items=[];
   if (!on) return;
+  lowPower=readLowPower();
   log('DuoBar: '+build+' enabled');
   settings();
   discover();
@@ -763,9 +770,12 @@ toggle(true);
 let probe=0;
 every(.4,()=>{
   if (!enabled) return;
+  const power=readLowPower();
+  const powerChanged=power!==lowPower;
+  lowPower=power;
   // Poll the cached badge and cellular type without walking all windows.
   // Some carriers change only the suffix while the numeric type stays put.
-  if (++probe%10) {
+  if (++probe%10 && !powerChanged) {
     for (const item of items) {
       if (!item.attached || item.pending) continue;
       const data=optional(item.bar,'currentData') || optional(item.bar,'currentAggregatedData');

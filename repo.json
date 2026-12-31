@@ -3,15 +3,15 @@
  "description": "iPad Dock tweak for iPhone.",
  "packages": [
   {
-   "id": "com.user.ipaddock",
+   "id": "com.xiemu.ipaddock",
    "name": "iPad 程序坞",
    "version": "3.0",
-   "author": "user",
+   "author": "F1Z",
    "description": "在 iPhone 上开启 iPad 风格悬浮程序坞（含资源库、位置和左右图标数量控制）",
    "section": "程序坞",
-   "file": "packages/com.user.ipaddock-3.0.json",
-   "sha256": "c7d80a1e621fd627b88a95a8c0441b0e64f666fce4e229471f3e6849741a693c",
-   "icon": "icons/com.user.ipaddock.png"
+   "file": "packages/com.xiemu.ipaddock-3.0.json",
+   "sha256": "d475779a67cbb8bdbd505089b346f725e7397d5fe71fa7234f9a192aeb9cd87e",
+   "icon": "icons/com.xiemu.ipaddock.png"
   },
   {
    "id": "com.xiemu.duobar",

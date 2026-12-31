@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.10';
+const ring = true, build = 'Ring 1.1.11';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -78,7 +78,9 @@ function masks(percent,wifi,cell,showPercent=true,second=-1,charging=false) {
         const rad=t*Math.PI/180;
         outline=dot(Math.abs(dx)-14.6*Math.cos(rad),dy-14.6*Math.sin(rad),1.26);
         if (showPercent && y<10) {
-          const d=Math.max(0,Math.abs(dx)-(gap-3.2));
+          // The digit side needs less clearance than the slanted bolt.
+          const inset=bolt && dx<0 && percent>=10 && percent<100 ? .4 : 0;
+          const d=Math.max(0,Math.abs(dx)-(gap-inset-3.2));
           outline=Math.min(outline,coverage(3.2-Math.hypot(d,y-4.45)));
         }
         progress=(dx<0?30-t:210+t)/240;
@@ -629,6 +631,8 @@ function update(item) {
     if (ring) {
       // Let the digit's own side bearing separate it from the bolt.
       label.setTextAlignment_(charging?2:1);
+      // Reset before setting the frame: UIKit frames require an identity transform.
+      label.setTransform_([1,0,0,1,0,0]);
       label.setFrame_(charging?chargeLayout(pct).frame:[6,-.55,22,10]);
       const font=cls('UIFont');
       let face;
@@ -641,6 +645,16 @@ function update(item) {
       label.setFont_(face || font.boldSystemFontOfSize_(pointSize));
     }
     label.setText_(String(pct)+(ring?'':'%'));
+    // A narrow digit (especially 1 in 51) leaves unused space on the left
+    // of the right-aligned label. Keep its right edge pinned to the bolt.
+    if (ring && charging && showPercent && pct>=10 && pct<100) {
+      const w=chargeLayout(pct).frame[2];
+      const measured=optional(optional(label,'attributedText'),'size')?.[0];
+      if (measured>0 && measured<w) {
+        const sx=Math.max(1,Math.min(1.2,(w-.65)/measured));
+        label.setTransform_([sx,0,0,1,(1-sx)*w/2,0]);
+      }
+    }
     label.setHidden_(!showPercent);
     // Center between the battery readout and the upper signal row.
     const badgeY=(showPercent?17.5:16)-(second>=0?1:0);

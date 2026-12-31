@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.4';
+const ring = true, build = 'Ring 1.1.5';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -156,6 +156,26 @@ function lineLevels(data,primary) {
   }
   if (first<0 && second>=0) return {cell:second,second:-1,entry:other};
   return {cell:first,second,entry:primary};
+}
+// A display tweak can change only the bars, leaving cellular entries intact.
+// Use the matched status bar, never a different window or an unrelated SIM.
+function displayedLevels(lines,views) {
+  const {cell,second}=lines;
+  if (cell<0 || !views || !views.length) return lines;
+  function read(view,fallback) {
+    const count=optional(view,'numberOfActiveBars');
+    return Number.isInteger(count) && count>=0 && count<=4 ? count : fallback;
+  }
+  if (second<0) {
+    return {cell:read(views[0],cell),second};
+  }
+  for (const v of views) {
+    const top=optional(v,'topSignalView'), bottom=optional(v,'bottomSignalView');
+    if (top || bottom) return {cell:read(top,cell),second:read(bottom,second)};
+  }
+  // Separate line views are ordered by their vertical centers in the bar.
+  if (views.length===2) return {cell:read(views[0],cell),second:read(views[1],second)};
+  return lines;
 }
 // The badge is iOS presentation data, not a mapping from radio technology.
 // Read only network views. Never treat arbitrary status text as a badge.
@@ -486,7 +506,8 @@ function update(item) {
   const wifiEntry=optional(data,'wifiEntry');
   const wifi=wifiEntry?signal(wifiEntry,3):-1;
   const primary=optional(data,'cellularEntry');
-  const {cell,second,entry:cellEntry}=lineLevels(data,primary);
+  const lines=lineLevels(data,primary);
+  let {cell,second,entry:cellEntry}=lines;
   if (needsNativeBar(data,cellEntry)) { item.mode=null; return restore(item); }
   const type=wifi<0 && cell>=0?optional(cellEntry,'type'):null;
   const level=battery.chargePercent();
@@ -517,7 +538,7 @@ function update(item) {
     item.rescan=false;
   }
   let left=bx, leading=null, radio='';
-  const targets=[battery], found=new Set();
+  const targets=[battery], found=new Set(), cellViews=[];
   let radioNode=null, badge=null;
   for (const node of item.signals) {
     const {v,kind,dedicated}=node;
@@ -537,6 +558,7 @@ function update(item) {
         radioNode=node;
       }
     }
+    if (kind==='cell') cellViews.push({v,mid:y+sh/2});
     targets.push(v); found.add(kind);
     if (x<left) { left=x; leading=v; }
   }
@@ -545,6 +567,8 @@ function update(item) {
     if (!item.retrying) return retry(item);
     throw Error('signal views unavailable: '+item.signals.map(s=>s.kind).join(','));
   }
+  item.cellViews=cellViews.sort((a,b)=>a.mid-b.mid).map(row=>row.v);
+  ({cell,second}=displayedLevels(lines,item.cellViews));
   const right=bx+w, cy=by+h/2;
   const tint=optional(bar,'foregroundColor') || optional(item.signals.find(s=>s.kind!=='type')?.v,'activeColor') || cls('UIColor').labelColor();
   if (!item.ui) item.ui=makePanel();
@@ -603,8 +627,10 @@ function update(item) {
     retry(item);
   }
   const status=radio || 'Wi-Fi';
-  if (item.status!==status) {
-    log(`DuoBar: ${build} wifi=${wifi} cell=${cell} display=${status}`);
+  const signalLog=[lines.cell,lines.second,cell,second].join(':');
+  if (item.status!==status || item.signalLog!==signalLog) {
+    item.signalLog=signalLog;
+    log(`DuoBar: ${build} wifi=${wifi} data=${lines.cell}/${lines.second} bars=${cell}/${second} display=${status}`);
     item.status=status;
   }
 }
@@ -704,7 +730,8 @@ every(.4,()=>{
       catch (_) { continue; }
       const cellular=lines.entry;
       let changed=needsNativeBar(data,cellular) || !!connected!==(item.wifi>=0) || (connected && optional(entry,'displayValue')!==item.wifi);
-      changed=changed || lines.cell!==item.cell || lines.second!==item.second;
+      const shown=displayedLevels(lines,item.cellViews);
+      changed=changed || shown.cell!==item.cell || shown.second!==item.second;
       if (!connected && !changed) {
         const type=optional(cellular,'isEnabled')?optional(cellular,'type'):null;
         const n=item.radioNode;

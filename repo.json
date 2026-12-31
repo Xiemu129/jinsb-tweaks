@@ -5,12 +5,12 @@
   {
    "id": "com.user.ipaddock",
    "name": "iPad 程序坞",
-   "version": "3.4",
+   "version": "3.5",
    "author": "user",
    "description": "在 iPhone 上开启 iPad 风格悬浮程序坞（含资源库、位置和左右图标数量控制）",
    "section": "程序坞",
-   "file": "packages/com.user.ipaddock-3.4.json",
-   "sha256": "ff5a46870ad1219a49686765ccf0451753361910f37898d86fc21da7ad85cbb0",
+   "file": "packages/com.user.ipaddock-3.5.json",
+   "sha256": "6cb0d5dc2b56bec95ba94acc66faa0e427c683cc921a1193819e25d65f5e7880",
    "icon": "icons/com.user.ipaddock.png"
   },
   {

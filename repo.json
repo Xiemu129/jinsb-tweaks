@@ -16,12 +16,12 @@
   {
    "id": "com.xiemu.duobar",
    "name": "DuoBar",
-   "version": "1.1.18",
+   "version": "1.1.19",
    "author": "F1Z",
    "section": "状态栏",
    "description": "在状态栏中用圆弧显示电量，中央显示 Wi-Fi 信号或蜂窝网络类型。单卡显示一排信号点，双卡显示两排。请一次只启用一种样式。设计灵感来自 34306 的 DuoBar。",
-   "file": "packages/com.xiemu.duobar-1.1.18.json",
-   "sha256": "7c001ece4ae998dd9fe21fd00ebdb57fff65bf2064ee9ecad10614850ab39d6b"
+   "file": "packages/com.xiemu.duobar-1.1.19.json",
+   "sha256": "58b5eb77b8088f6cfff0bae7eb0b41775410e6cc9e86de7f6053c047d7b8eb5a"
   }
  ],
  "icon": "icon.png"

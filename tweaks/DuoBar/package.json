@@ -1,14 +1,14 @@
 {
   "id": "com.xiemu.duobar",
   "name": "DuoBar",
-  "version": "1.1.15",
-  "author": "Lober26",
-  "section": "Status Bar",
-  "description": "DuoBar combines battery level, Wi-Fi and cellular signal. One row per active line, up to two rows. Inspired by DuoBar by 34306. Enable only one style at a time.",
+  "version": "1.1.16",
+  "author": "F1Z",
+  "section": "状态栏",
+  "description": "在状态栏中用圆弧显示电量，中央显示 Wi-Fi 信号或蜂窝网络类型。单卡显示一排信号点，双卡显示两排。请一次只启用一种样式。设计灵感来自 34306 的 DuoBar。",
   "prefs": [
     {
       "key": "size",
-      "title": "Size (%)",
+      "title": "缩放比例（%）",
       "kind": "slider",
       "default": 100,
       "min": 70,
@@ -17,13 +17,13 @@
     },
     {
       "key": "fixedX",
-      "title": "Lock horizontal position",
+      "title": "锁定水平位置",
       "kind": "switch",
       "default": false
     },
     {
       "key": "offsetX",
-      "title": "Left (−) / right (+), pt",
+      "title": "水平偏移（pt）",
       "kind": "slider",
       "default": 0,
       "min": -40,
@@ -32,17 +32,17 @@
     },
     {
       "kind": "note",
-      "title": "The offset applies in all modes. Locking the position pins the indicator relative to the right edge. Dynamic Island may cover it when expanded."
+      "title": "负值向左移，正值向右移。偏移量适用于所有模式。锁定后，图标与屏幕右侧的距离固定，灵动岛展开时可能会遮住图标。"
     },
     {
       "key": "followIsland",
-      "title": "Follow Dynamic Island",
+      "title": "跟随灵动岛",
       "kind": "switch",
       "default": true
     },
     {
       "key": "islandGap",
-      "title": "Island gap (pt)",
+      "title": "与灵动岛的间距（pt）",
       "kind": "slider",
       "default": 6,
       "min": 0,
@@ -51,21 +51,21 @@
     },
     {
       "kind": "note",
-      "title": "If iOS does not report the edge of Dynamic Island, the gap starts at the left edge of the signal icons. Screen space may limit the gap."
+      "title": "如果系统未提供灵动岛的边界位置，间距将从信号图标的左边缘算起。屏幕空间不足时，实际间距可能会缩小。"
     },
     {
       "key": "showPercent",
-      "title": "Show battery percentage",
+      "title": "显示电池百分比",
       "kind": "switch",
       "default": true
     },
     {
       "kind": "note",
-      "title": "Cellular labels follow the system status bar. A dash means the network type is unavailable."
+      "title": "蜂窝网络类型与系统状态栏一致。显示“—”表示暂时无法获取网络类型。"
     },
     {
       "kind": "note",
-      "title": "Available space in the status bar limits the size."
+      "title": "图标大小受状态栏可用空间限制。"
     }
   ]
 }

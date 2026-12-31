@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.15';
+const ring = true, build = 'Ring 1.1.16';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }

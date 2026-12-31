@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.16';
+const ring = true, build = 'Ring 1.1.17';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -61,8 +61,21 @@ function masks(percent,wifi,cell,showPercent=true,second=-1,charging=false) {
   const dual=ring && second>=0;
   // Geometry in 34 pt coordinates. Leave a curved notch around the digits.
   const gap=bolt?(percent===100?10.1:percent<10?7.2:9.4):percent===100?8.55:percent<10?4.35:7.15;
-  const endAngle=(30-240*percent/100)*Math.PI/180;
-  const tipX=-14.6*Math.cos(endAngle), tipY=14.6*Math.sin(endAngle);
+  // Measure the visible sweep on the centerline, excluding the label notch.
+  const right=percent>50;
+  const leftInset=bolt && percent>=10 && percent<100 ? .9 : 0;
+  const notch=right?gap:gap-leftInset;
+  let start=0, end=90;
+  if (ring && showPercent) for (let n=0;n<12;n++) {
+    const mid=(start+end)/2, a=mid*Math.PI/180;
+    const d=Math.max(0,14.6*Math.cos(a)-(notch-3.2));
+    if (Math.hypot(d,13.05-14.6*Math.sin(a))<3.2) end=mid;
+    else start=mid;
+  }
+  const cap=4; // Approximate angular area of the rounded progress tip.
+  const span=30+end+cap;
+  const tip=(right?-end-cap:30+cap)+(right?1:-1)*span*(right?percent-50:percent)/50;
+  const tipX=(right?1:-1)*14.6*Math.cos(tip*Math.PI/180), tipY=14.6*Math.sin(tip*Math.PI/180);
   const ink=[],charge=[],wireless=[];
   const coverage=d=>Math.min(1,Math.max(0,.5-scale*d));
   const dot=(x,y,r)=>coverage(Math.sqrt(x*x+y*y)-r);
@@ -79,13 +92,14 @@ function masks(percent,wifi,cell,showPercent=true,second=-1,charging=false) {
         outline=dot(Math.abs(dx)-14.6*Math.cos(rad),dy-14.6*Math.sin(rad),1.26);
         if (showPercent && y<10) {
           // The digit side needs less clearance than the slanted bolt.
-          const inset=bolt && dx<0 && percent>=10 && percent<100 ? .9 : 0;
+          const inset=dx<0?leftInset:0;
           const d=Math.max(0,Math.abs(dx)-(gap-inset-3.2));
           outline=Math.min(outline,coverage(3.2-Math.hypot(d,y-4.45)));
         }
-        progress=(dx<0?30-t:210+t)/240;
-        if (percent>0) fill=progress<=percent/100?outline:
-          Math.min(outline,dot(dx-tipX,dy-tipY,1.26));
+        if (percent===100 || (dx<0 && percent>=50)) fill=outline;
+        else if (percent>0 && (dx>=0)===right) {
+          fill=(right?angle<=tip:angle>=tip)?outline:Math.min(outline,dot(dx-tipX,dy-tipY,1.26));
+        }
       } else {
         const u=Math.max(0,Math.abs(dx)-20.5);
         if (dy<0 || Math.abs(dx)>11) outline=coverage(Math.abs(Math.sqrt(u*u+dy*dy)-9.3)-.95);

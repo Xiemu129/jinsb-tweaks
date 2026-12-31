@@ -1,0 +1,27 @@
+{
+ "id": "com.user.ipaddock",
+ "name": "iPad Dock",
+ "version": "1.3",
+ "author": "user",
+ "description": "Force the iPad-style floating dock on iPhone.",
+ "section": "Dock",
+ "prefs": [
+  {
+   "key": "recents",
+   "title": "Show recent apps",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "applibrary",
+   "title": "Show App Library",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "title": "Turn on in the Tweaks tab, then respring / re-inject if the dock does not appear.",
+   "kind": "note"
+  }
+ ],
+ "script": "// iPad Dock v1.3 - try to obtain/create the floating dock controller at runtime.\nconst ctl = cls(\"SBFloatingDockController\");\nlog(\"load: controller=\" + (ctl ? \"yes\" : \"no\") + \" supported_before=\" + (ctl ? String(ctl.isFloatingDockSupported()) : \"n/a\"));\n\nconst turnSupported = always(\"+SBFloatingDockController\", \"isFloatingDockSupported\", 1);\nconst turnRecents = always(\"SBFloatingDockDefaults\", \"recentsEnabled\", 1);\nconst turnAppLibrary = always(\"SBFloatingDockDefaults\", \"appLibraryEnabled\", 1);\nfunction applyPrefs() { turnRecents(!!pref(\"recents\")); turnAppLibrary(!!pref(\"applibrary\")); }\napplyPrefs();\nonPrefs(applyPrefs);\nonSwitch(function (on) { log(\"switch=\" + on + \" supported=\" + (ctl ? String(ctl.isFloatingDockSupported()) : \"n/a\")); });\n\nfunction probe(label) {\n  try {\n    const app = cls(\"UIApplication\").sharedApplication();\n    const wins = app.windows();\n    log(label + \": windows=\" + wins.length + \" supported=\" + (ctl ? String(ctl.isFloatingDockSupported()) : \"n/a\"));\n    for (let i = 0; i < wins.length; i++) {\n      const w = wins[i];\n      const scene = w.windowScene();\n      let fdc = null;\n      let sceneName = \"null\";\n      if (scene) {\n        sceneName = String(scene.class());\n        try { fdc = scene.floatingDockController(); } catch (e) { log(label + \" [\" + i + \"] fdc err=\" + e); }\n      }\n      log(label + \" [\" + i + \"] win=\" + String(w.class()) + \" scene=\" + sceneName + \" fdc=\" + (fdc ? String(fdc.class()) : \"null\"));\n    }\n  } catch (e) { log(label + \" probe err=\" + e); }\n}\n\nfunction tryRelayout() {\n  try {\n    const ic = cls(\"SBIconController\").sharedInstance();\n    if (!ic) { log(\"relayout: no SBIconController\"); return; }\n    const im = ic.iconManager();\n    if (!im) { log(\"relayout: no iconManager\"); return; }\n    const model = im.iconModel();\n    if (!model) { log(\"relayout: no iconModel\"); return; }\n    model.layout();\n    log(\"relayout: iconModel.layout() done\");\n  } catch (e) { log(\"relayout err=\" + e); }\n}\n\nprobe(\"before\");\nafter(1, function () { probe(\"after-hook\"); tryRelayout(); });\nafter(3, function () { probe(\"after-layout\"); });\nafter(8, function () { probe(\"after-8s\"); log(\"views floating=\" + views(\"SBFloatingDockView\").length + \" platter=\" + views(\"SBFloatingDockPlatterView\").length + \" dock=\" + views(\"SBDockView\").length); });\n"
+}

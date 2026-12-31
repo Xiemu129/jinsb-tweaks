@@ -5,12 +5,12 @@
   {
    "id": "com.user.ipaddock",
    "name": "iPad Dock",
-   "version": "2.0",
+   "version": "2.1",
    "author": "user",
-   "description": "Enable the iPad-style floating dock on iPhone. Based on the runtime method used by Cyanide.",
+   "description": "Enable the iPad-style floating dock on iPhone, including the App Library.",
    "section": "Dock",
-   "file": "packages/com.user.ipaddock-2.0.json",
-   "sha256": "60668621ce09d9caa5e37103c6ee97fbf1a0c9f43739d53a6b5633441c9ba371",
+   "file": "packages/com.user.ipaddock-2.1.json",
+   "sha256": "bf1415009eff43aa5eef4e12f265da468d24ed0b4907c809e9cb7f56de7987af",
    "icon": "icons/com.user.ipaddock.png"
   }
  ],

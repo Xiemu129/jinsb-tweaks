@@ -5,12 +5,12 @@
   {
    "id": "com.user.ipaddock",
    "name": "iPad Dock",
-   "version": "2.4",
+   "version": "2.5",
    "author": "user",
-   "description": "Enable the iPad-style floating dock on iPhone, including the App Library and a vertical position slider.",
+   "description": "Enable the iPad-style floating dock on iPhone with App Library, position and left/right icon count controls.",
    "section": "Dock",
-   "file": "packages/com.user.ipaddock-2.4.json",
-   "sha256": "cd32766a5729c7855c38e1774ad6f138c6a9a5fe3f9ca762495093692a12cc49",
+   "file": "packages/com.user.ipaddock-2.5.json",
+   "sha256": "ebfa81a243928a703a1c7b9823aae27b3ec6f2a2fac5f7ce49dd4ed1c9298a77",
    "icon": "icons/com.user.ipaddock.png"
   }
  ],

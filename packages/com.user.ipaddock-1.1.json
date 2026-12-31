@@ -1,0 +1,27 @@
+{
+ "id": "com.user.ipaddock",
+ "name": "iPad Dock",
+ "version": "1.1",
+ "author": "user",
+ "description": "Force the iPad-style floating dock on iPhone.",
+ "section": "Dock",
+ "prefs": [
+  {
+   "key": "recents",
+   "title": "Show recent apps",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "applibrary",
+   "title": "Show App Library",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "title": "Turn on in the Tweaks tab, then respring / re-inject if the dock does not appear.",
+   "kind": "note"
+  }
+ ],
+ "script": "// iPad Dock v1.1 - force the iPad-style floating dock on iPhone.\nconst ctl = cls(\"SBFloatingDockController\");\nconst defs = cls(\"SBFloatingDockDefaults\");\nlog(\"load: controller=\" + (ctl ? \"yes\" : \"no\") + \" defaults=\" + (defs ? \"yes\" : \"no\"));\nif (ctl) log(\"supported before hook=\" + String(ctl.isFloatingDockSupported()));\n\nconst turnSupported = always(\"+SBFloatingDockController\", \"isFloatingDockSupported\", 1);\nconst turnRecents = always(\"SBFloatingDockDefaults\", \"recentsEnabled\", 1);\nconst turnAppLibrary = always(\"SBFloatingDockDefaults\", \"appLibraryEnabled\", 1);\n\nfunction applyPrefs() {\n  turnRecents(!!pref(\"recents\"));\n  turnAppLibrary(!!pref(\"applibrary\"));\n}\napplyPrefs();\nonPrefs(applyPrefs);\nonSwitch(function (on) {\n  log(\"switch=\" + on + \" supported=\" + (ctl ? String(ctl.isFloatingDockSupported()) : \"n/a\"));\n});\n\nfunction report() {\n  log(\"check: supported=\" + (ctl ? String(ctl.isFloatingDockSupported()) : \"n/a\") +\n      \" floatingDockViews=\" + views(\"SBFloatingDockView\").length +\n      \" platterViews=\" + views(\"SBFloatingDockPlatterView\").length +\n      \" dockViews=\" + views(\"SBDockView\").length);\n}\nreport();\nafter(2, report);\nafter(6, report);\n"
+}

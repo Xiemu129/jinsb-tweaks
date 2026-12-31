@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.5';
+const ring = true, build = 'Ring 1.1.6';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -59,6 +59,10 @@ function boltAlpha(x,y,b) {
 function masks(percent,wifi,cell,showPercent=true,second=-1,charging=false) {
   const bolt=ring && charging && showPercent?chargeLayout(percent):null;
   const dual=ring && second>=0;
+  // Geometry in 34 pt coordinates. Leave a curved notch around the digits.
+  const gap=bolt?(percent===100?10.1:percent<10?7.2:9.4):percent===100?8.55:percent<10?4.35:7.15;
+  const endAngle=(30-240*percent/100)*Math.PI/180;
+  const tipX=-14.6*Math.cos(endAngle), tipY=14.6*Math.sin(endAngle);
   const ink=[],charge=[],wireless=[];
   const coverage=d=>Math.min(1,Math.max(0,.5-scale*d));
   const dot=(x,y,r)=>coverage(Math.sqrt(x*x+y*y)-r);
@@ -67,30 +71,35 @@ function masks(percent,wifi,cell,showPercent=true,second=-1,charging=false) {
     for (let i=0;i<width*scale;i++) {
       const x=(i+.5)/scale, y=(j+.5)/scale;
       const dx=x-width/2, dy=y-(ring?17.5:10.5);
-      let outline=0, progress=0;
+      let outline=0, progress=0, fill=0;
       if (ring) {
         const angle=Math.atan2(dy,Math.abs(dx))*180/Math.PI;
-        const start=showPercent?(bolt?46:53):90;
-        const t=Math.max(-start,Math.min(31,angle));
+        const t=Math.min(30,angle);
         const rad=t*Math.PI/180;
-        outline=dot(Math.abs(dx)-14.6*Math.cos(rad),dy-14.6*Math.sin(rad),1.22);
-        progress=(dx<0 ? 31-t : 31+2*start+t)/(2*(31+start));
+        outline=dot(Math.abs(dx)-14.6*Math.cos(rad),dy-14.6*Math.sin(rad),1.26);
+        if (showPercent && y<10) {
+          const d=Math.max(0,Math.abs(dx)-(gap-3.2));
+          outline=Math.min(outline,coverage(3.2-Math.hypot(d,y-4.45)));
+        }
+        progress=(dx<0?30-t:210+t)/240;
+        if (percent>0) fill=progress<=percent/100?outline:
+          Math.min(outline,dot(dx-tipX,dy-tipY,1.26));
       } else {
         const u=Math.max(0,Math.abs(dx)-20.5);
         if (dy<0 || Math.abs(dx)>11) outline=coverage(Math.abs(Math.sqrt(u*u+dy*dy)-9.3)-.95);
         progress=x/width;
       }
-      const active=percent>0 && progress<=percent/100;
-      let fg=active?0:outline*.29;
-      // Both rows follow the lower arc. Preserve the original single-line geometry.
+      if (!ring && percent>0 && progress<=percent/100) fill=outline;
+      let fg=(outline-fill)*.26;
+      // Dual SIM uses a flat 4 x 2 grid. Single SIM follows the lower arc.
       if (y>24 || !ring) for (let k=0;k<4;k++) {
-        const offset=(k-1.5)*(dual?4.9:ring?5.35:5);
+        const offset=(k-1.5)*(dual?3.88:ring?5.35:5);
         const edge=k===0 || k===3;
         const cy=ring ? (edge?30:31.8) : 19.8;
         if (dual) {
           fg=Math.max(fg,
-            dot(dx-offset,y-(cy-3.5),1.27)*(k<cell?1:.32),
-            dot(dx-offset,y-cy,1.27)*(k<second?1:.32));
+            dot(dx-offset,y-25.65,1.28)*(k<cell?1:.26),
+            dot(dx-offset,y-29.53,1.28)*(k<second?1:.26));
         } else {
           fg=Math.max(fg,dot(dx-offset,y-cy,ring?1.52:1.34)*(k<cell?1:.32));
         }
@@ -98,19 +107,23 @@ function masks(percent,wifi,cell,showPercent=true,second=-1,charging=false) {
       if (bolt && y<10) fg=Math.max(fg,boltAlpha(x,y,bolt));
       let signalInk=0;
       if (wifi>=0) {
-        const wx=x-(ring?17:showPercent?46:31), wy=y-(ring?(showPercent?21.6:20):14);
-        const r=Math.sqrt(wx*wx+wy*wy);
-        // Three Wi-Fi levels: the center dot and two arcs.
-        signalInk=dot(wx,wy,1.68)*(wifi>=1?1:.29);
+        const wx=x-(ring?17:showPercent?46:31), wy=y-(ring?(showPercent?20.55:20):14);
+        const r=Math.hypot(wx,wy);
+        // Rounded fan tip, with two concentric arcs and round end caps.
+        const side=(Math.abs(wx)+wy)*Math.SQRT1_2+.1;
+        const arc=r-2.1;
+        const wedge=Math.hypot(Math.max(0,arc),Math.max(0,side))+
+          Math.min(0,Math.max(arc,side));
+        signalInk=coverage((wy>Math.abs(wx)-.14?Math.hypot(wx,wy+.14):wedge)-.88)*(wifi>=1?1:.26);
         for (let k=2;k<=3;k++) {
-          const radius=(k-1)*(ring?4.6:4.15);
-          const dist=Math.abs(wx)<=-wy ? coverage(Math.abs(r-radius)-1.13) :
-            dot(Math.abs(wx)-radius*Math.SQRT1_2,wy+radius*Math.SQRT1_2,1.13);
-          signalInk=Math.max(signalInk,dist*(wifi>=k?1:.29));
+          const radius=k===3?8.95:5.55;
+          const dist=Math.abs(wx)<=-wy*.81 ? coverage(Math.abs(r-radius)-.96) :
+            dot(Math.abs(wx)-radius*.629,wy+radius*.777,.96);
+          signalInk=Math.max(signalInk,dist*(wifi>=k?1:.26));
         }
       }
       wireless.push(Math.round(15*signalInk));
-      ink.push(Math.round(15*fg)); charge.push(active?Math.round(15*outline):0);
+      ink.push(Math.round(15*fg)); charge.push(Math.round(15*fill));
     }
   }
   return [png(ink),png(charge),wifi>=0?png(wireless):null];
@@ -584,11 +597,16 @@ function update(item) {
     }
     images.forEach((v,i)=>v.setImage_(cachedImages[i]));
     if (ring) {
-      label.setFrame_(charging?chargeLayout(pct).frame:[6,0,22,10]);
+      label.setFrame_(charging?chargeLayout(pct).frame:[6,-.55,22,10]);
       const font=cls('UIFont');
       let face;
-      try { face=font.systemFontOfSize_weight_(charging && pct===100?8.4:9.6,.4); } catch (_) {}
-      label.setFont_(face || font.boldSystemFontOfSize_(9.6));
+      const pointSize=charging?(pct===100?8.4:9.6):(pct===100?7.8:8.75);
+      try {
+        face=font.systemFontOfSize_weight_(pointSize,.4);
+        const descriptor=face.fontDescriptor().fontDescriptorWithDesign_('NSFontDescriptorSystemDesignRounded');
+        if (descriptor) face=font.fontWithDescriptor_size_(descriptor,pointSize) || face;
+      } catch (_) {}
+      label.setFont_(face || font.boldSystemFontOfSize_(pointSize));
     }
     label.setText_(String(pct)+(ring?'':'%'));
     label.setHidden_(!showPercent);

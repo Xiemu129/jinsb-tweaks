@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.0', lteTest = false;
+const ring = true, build = 'Ring 1.1.1';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -84,7 +84,7 @@ const tag=26083200;
 let items=[];
 let followIsland=true,islandGap=6,fixedX=false,offsetX=0;
 let generation=0, enabled=false, ticks=0;
-let size=1, showPercent=true, use4G=false, forceMobile=false, cachedKey, cachedImages;
+let size=1, showPercent=true, cachedKey, cachedImages;
 function settings() {
   fixedX=Boolean(pref('fixedX'));
   offsetX=Math.max(-40,Math.min(40,Math.round(Number(pref('offsetX'))||0)));
@@ -93,8 +93,6 @@ function settings() {
   islandGap=Number.isFinite(gap)?Math.max(0,Math.min(16,Math.round(gap))):6;
   size=Math.max(70,Math.min(130,Number(pref('size'))||100))/100;
   showPercent=Boolean(pref('showPercent') ?? true);
-  use4G=Boolean(pref('use4G'));
-  forceMobile=lteTest && Boolean(pref('forceMobile'));
 }
 function requireValue(value, reason) {
   if (!value) throw Error(reason);
@@ -110,11 +108,51 @@ function signal(entry,max) {
   requireValue(Number.isInteger(n) && n>=0 && n<=max,'unexpected signal strength');
   return n;
 }
-function networkText(v) {
-  const text=String(optional(v,'text') || '').trim().toUpperCase();
-  return /^(LTE|[234]G|5G(?:\+| UW| UC| E)?|E|GPRS|EDGE|H\+?)$/.test(text)?text:'';
+// The badge is iOS presentation data, not a mapping from radio technology.
+// Read only network views. Never treat arbitrary status text as a badge.
+function labelText(v) {
+  const value=optional(v,'text') || optional(optional(v,'attributedText'),'string') ||
+    optional(v,'originalText');
+  return typeof value==='string'?value.trim():'';
 }
-function findSignals(bar) {
+function nativeBadge(node) {
+  const v=node.v;
+  if (!node.dedicated) return {text:labelText(v), labels:[v]};
+  const main=optional(v,'stringView');
+  const prefix=optional(v,'prefixLabel'), suffix=optional(v,'accessoryLabel');
+  const a=labelText(prefix), b=labelText(suffix);
+  if (a && b && !optional(prefix,'isHidden') && !optional(suffix,'isHidden'))
+    return {text:a+b,labels:[prefix,suffix]};
+  const text=labelText(main);
+  if (text && b && !a && !text.endsWith(b) && !optional(suffix,'isHidden'))
+    return {text:text+b,labels:[main,suffix]};
+  if (text) return {text,labels:[main]};
+  return {text:labelText(v) || a,labels:a?[prefix]:[]};
+}
+function cellularOwners(bar) {
+  const owners=[];
+  for (const v of Object.values(optional(bar,'items') || {})) {
+    try { if (v.isKindOfClass_('STUIStatusBarCellularItem')) owners.push(v); } catch (_) {}
+  }
+  return owners;
+}
+function systemBadge(owners,type) {
+  // Use iOS's own formatter when there is no readable view.
+  if (!Number.isInteger(type) || type<=0) return '';
+  for (const owner of owners) {
+    try {
+      const value=owner.call('_stringForCellularType:',type);
+      if (typeof value==='string' && value.trim()) return value.trim();
+    } catch (_) {}
+  }
+  return '';
+}
+function needsNativeBar(data,entry) {
+  if (optional(optional(data,'satelliteEntry'),'isEnabled')) return true;
+  return !optional(entry,'isEnabled') && optional(entry,'showsSOSWhenDisabled');
+}
+function findSignals(bar,owners) {
+  const types=owners.map(o=>optional(o,'networkTypeView')).filter(Boolean);
   const result=[];
   let count=0;
   function walk(parent,depth) {
@@ -122,9 +160,13 @@ function findSignals(bar) {
     for (const v of parent.subviews()) {
       requireValue(++count<=220,'status bar too complex');
       const name=String(v).split(':')[0];
-      const kind=/StatusBar.*StringView$/i.test(name)?'type':/wifi/i.test(name)?'wifi':/cellular/i.test(name)?'cell':null;
-      if (kind && /StatusBar/i.test(name) && /View$/i.test(name)) result.push({v,kind});
-      else if (!/BatteryView|Label|ImageView/.test(name)) walk(v,depth+1);
+      const dedicated=/CellularNetworkTypeView$/i.test(name);
+      const plain=/StatusBar.*StringView$/i.test(name) && types.some(t=>t.isEqual_(v));
+      const kind=/StatusBar.*(?:EmergencySignal|Satellite).*View$/i.test(name)?'emergency':
+        dedicated || plain?'type':
+        /wifi/i.test(name)?'wifi':/cellular.*signal/i.test(name)?'cell':null;
+      if (kind && /StatusBar/i.test(name) && /View$/i.test(name)) result.push({v,kind,dedicated});
+      else if (!/BatteryView|Label|ImageView|StringView/.test(name)) walk(v,depth+1);
     }
   }
   walk(optional(bar,'foregroundView') || bar,0);
@@ -150,15 +192,57 @@ function makePanel() {
   label.setFont_(cls('UIFont').boldSystemFontOfSize_(ring?9.6:11.5));
   label.setAdjustsFontSizeToFitWidth_(true);
   panel.addSubview_(label);
-  const network=cls('UILabel').alloc().initWithFrame_([0,0,22,12]);
-  network.setFont_(cls('UIFont').boldSystemFontOfSize_(9.5));
-  network.setTextAlignment_(1);
-  network.setAdjustsFontSizeToFitWidth_(true);
+  const network=cls('UIView').alloc().initWithFrame_([0,0,22,12]);
+  const badgeLabels=[0,1].map(()=>{
+    const l=cls('UILabel').alloc().initWithFrame_([0,0,22,12]);
+    l.setTextAlignment_(1);
+    l.setAdjustsFontSizeToFitWidth_(true);
+    network.addSubview_(l);
+    return l;
+  });
   panel.addSubview_(network);
   const wireless=cls('UIImageView').alloc().initWithFrame_(frame);
   panel.addSubview_(wireless);
   whenGone(panel,'setHidden:',1);
-  return {panel,images,label,network,wireless};
+  return {panel,images,label,network,wireless,badgeLabels};
+}
+// Fit the original attributed run(s) into the ring. Preserve iOS glyphs,
+// superscripts and suffix positions without copying or moving the source views.
+function fitBadge(ui,node,badge) {
+  const [first,second]=ui.badgeLabels;
+  second.setHidden_(true);
+  try {
+    if (node && badge.labels.length) {
+      const runs=badge.labels.map(source=>{
+        const rich=source.attributedText();
+        if (!rich || !rich.length()) throw Error('no attributed string');
+        const frame=source.convertRect_toView_(source.bounds(),node.v);
+        return {rich,frame};
+      });
+      const left=Math.min(...runs.map(r=>r.frame[0])), top=Math.min(...runs.map(r=>r.frame[1]));
+      const w=Math.max(...runs.map(r=>r.frame[0]+r.frame[2]))-left;
+      const h=Math.max(...runs.map(r=>r.frame[1]+r.frame[3]))-top;
+      if (w>0 && h>0 && w<96 && h<48) {
+        const f=Math.min(22/w,12/h,1);
+        runs.forEach(({rich,frame:[x,y,rw,rh]},i)=>{
+          const l=ui.badgeLabels[i];
+          l.setBounds_([0,0,rw,rh]);
+          l.setCenter_([11+f*(x-left+(rw-w)/2),6+f*(y-top+(rh-h)/2)]);
+          l.setTransform_([f,0,0,f,0,0]);
+          l.setNumberOfLines_(0);
+          l.setAttributedText_(rich);
+          l.setHidden_(false);
+        });
+        return;
+      }
+    }
+  } catch (_) {}
+  second.setHidden_(true);
+  first.setTransform_([1,0,0,1,0,0]);
+  first.setFrame_([0,0,22,12]);
+  first.setNumberOfLines_(1);
+  first.setFont_(cls('UIFont').boldSystemFontOfSize_(9.5));
+  first.setText_(badge.text);
 }
 // Keep the outgoing glyph intact until its layer has faded. The model alpha
 // always holds the final state, including when a transition is interrupted.
@@ -166,7 +250,6 @@ function switchGlyph(item,radio,bitmap) {
   const {network,wireless}=item.ui;
   const mobile=!!radio;
   if (bitmap) wireless.setImage_(bitmap);
-  if (mobile) network.setText_(radio);
   if (item.mobile===mobile && item.attached) return;
   const animate=item.attached && item.mobile!==undefined;
   item.mobile=mobile;
@@ -352,7 +435,9 @@ function update(item) {
   if (bar.isHidden()) return;
   const data=requireValue(optional(bar,'currentData') || optional(bar,'currentAggregatedData'),'status data unavailable');
   const wifiEntry=optional(data,'wifiEntry');
-  const wifi=wifiEntry?signal(wifiEntry,3):-1, cell=signal(data.cellularEntry(),4);
+  const wifi=wifiEntry?signal(wifiEntry,3):-1, cellEntry=data.cellularEntry(), cell=signal(cellEntry,4);
+  if (needsNativeBar(data,cellEntry)) { item.mode=null; return restore(item); }
+  const type=wifi<0 && cell>=0?optional(cellEntry,'type'):null;
   const level=battery.chargePercent();
   requireValue(Number.isFinite(level) && level>=0 && level<=1,'invalid battery');
   const pct=Math.round(level*100);
@@ -371,22 +456,35 @@ function update(item) {
     other.removeFromSuperview();
   }
   const mode=[wifi>=0,cell>=0].join(':');
-  if (mode!==item.mode || item.signals.some(s=>!s.v.window())) {
+  // The label can be inserted one layout pass after a network switch.
+  if (mode!==item.mode || type!==item.radioType) item.waitForLabel=wifi<0 && cell>=0;
+  if (mode!==item.mode || type!==item.radioType || item.rescan || item.signals.some(s=>!s.v.window())) {
     // Preserve proxy identity so a rescan never briefly unhides unchanged views.
-    item.signals=findSignals(bar).map(s=>item.signals?.find(old=>old.v.isEqual_(s.v)) || s);
+    item.owners=wifi<0?cellularOwners(bar):[];
+    item.signals=findSignals(bar,item.owners).map(s=>item.signals?.find(old=>old.v.isEqual_(s.v)) || s);
     item.mode=mode;
+    item.rescan=false;
   }
   let left=bx, leading=null, radio='';
   const targets=[battery], found=new Set();
-  for (const {v,kind} of item.signals) {
+  let radioNode=null, badge=null;
+  for (const node of item.signals) {
+    const {v,kind,dedicated}=node;
+    if (kind==='emergency') {
+      if (v.window() && !v.isHidden() && v.alpha()>0) { item.mode=null; return restore(item); }
+      continue;
+    }
     if (kind==='type' && wifi>=0) continue;
     if ((kind==='wifi'?wifi:cell)<0 || !v.window() || (v.isHidden() && !item.hidden.has(v))) continue;
     const [x,y,sw,sh]=v.convertRect_toView_(v.bounds(),bar);
     if (sw<4 || sw>46 || sh<4 || sh>28 || x<bw*.52 || x<bx-92 || x>=bx || Math.abs(y+sh/2-by-h/2)>9) continue;
     if (kind==='type') {
-      const text=networkText(v);
-      if (!text) continue;
-      radio=text;
+      const candidate=nativeBadge(node);
+      if (candidate.text && (!radio || dedicated)) {
+        badge=candidate;
+        radio=badge.text;
+        radioNode=node;
+      }
     }
     targets.push(v); found.add(kind);
     if (x<left) { left=x; leading=v; }
@@ -400,15 +498,14 @@ function update(item) {
   const tint=optional(bar,'foregroundColor') || optional(item.signals.find(s=>s.kind!=='type')?.v,'activeColor') || cls('UIColor').labelColor();
   if (!item.ui) item.ui=makePanel();
   const {panel,images,label,network,wireless}=item.ui;
-  if (!radio && wifi<0) radio=cell>0?'LTE':'—';
-  if (forceMobile) radio='LTE';
-  if (radio==='LTE' && use4G) radio='4G';
-  const displayWifi=forceMobile?-1:wifi;
-  const key=[pct,displayWifi,cell,charging,showPercent,radio].join(':');
+  if (wifi<0 && !radio) radio=(cell>=0 && systemBadge(item.owners,type)) || '—';
+  if (radio) fitBadge(item.ui,radioNode,badge || {text:radio,labels:[]});
+  const bitmapKey=[pct,wifi,cell,showPercent].join(':');
+  const key=[bitmapKey,charging,radio].join(':');
   if (item.key!==key || !item.attached) {
-    if (cachedKey!==key) {
-      cachedImages=masks(pct,displayWifi,cell,showPercent).map(data=>data?image(data):null);
-      cachedKey=key;
+    if (cachedKey!==bitmapKey) {
+      cachedImages=masks(pct,wifi,cell,showPercent).map(data=>data?image(data):null);
+      cachedKey=bitmapKey;
     }
     images.forEach((v,i)=>v.setImage_(cachedImages[i]));
     const colors=cls('UIColor');
@@ -421,7 +518,7 @@ function update(item) {
   }
   images[0].setTintColor_(tint);
   label.setTextColor_(tint);
-  network.setTextColor_(tint);
+  for (const l of item.ui.badgeLabels) l.setTextColor_(tint);
   wireless.setTintColor_(tint);
   if (!item.attached) requireValue(images.every(v=>v.image()),'indicator images missing');
   position(item,leading,left,right,cy,bw,bh);
@@ -436,6 +533,14 @@ function update(item) {
   }
   item.error=null;
   item.wifi=wifi;
+  item.radioType=type;
+  item.radioNode=radioNode;
+  // A new badge can arrive after the cellular entry during a transition.
+  item.rescan=wifi<0 && cell>=0 && !radioNode;
+  if (item.rescan && item.waitForLabel) {
+    item.waitForLabel=false;
+    retry(item);
+  }
   const status=radio || 'Wi-Fi';
   if (item.status!==status) {
     log(`DuoBar: ${build} wifi=${wifi} cell=${cell} display=${status}`);
@@ -443,7 +548,7 @@ function update(item) {
   }
 }
 function retry(item) {
-  if (item.pending) return;
+  if (item.pending || item.retrying) return;
   item.pending=true;
   after(.16,()=>{
     if (!enabled || !items.includes(item)) return;
@@ -524,8 +629,8 @@ toggle(true);
 let probe=0;
 every(.4,()=>{
   if (!enabled) return;
-  // Check only the Wi-Fi entry between full status updates. A full window walk
-  // still runs at the original cadence, never on each animation frame.
+  // Poll the cached badge and cellular type without walking all windows.
+  // Some carriers change only the suffix while the numeric type stays put.
   if (++probe%10) {
     for (const item of items) {
       if (!item.attached || item.pending) continue;
@@ -533,7 +638,15 @@ every(.4,()=>{
       if (!data) continue;
       const entry=optional(data,'wifiEntry');
       const connected=entry && optional(entry,'isEnabled');
-      if (!!connected!==(item.wifi>=0) || (connected && optional(entry,'displayValue')!==item.wifi)) refresh([item]);
+      const cellular=optional(data,'cellularEntry');
+      let changed=needsNativeBar(data,cellular) || !!connected!==(item.wifi>=0) || (connected && optional(entry,'displayValue')!==item.wifi);
+      if (!connected && !changed) {
+        const type=optional(cellular,'isEnabled')?optional(cellular,'type'):null;
+        const n=item.radioNode;
+        changed=type!==item.radioType || (n && (!optional(n.v,'window') || nativeBadge(n).text!==item.status));
+        if (changed) item.rescan=true;
+      }
+      if (changed) refresh([item]);
     }
     return;
   }

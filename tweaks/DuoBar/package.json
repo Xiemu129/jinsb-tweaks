@@ -1,0 +1,77 @@
+{
+  "id": "com.xiemu.duobar",
+  "name": "DuoBar",
+  "version": "1.1.0",
+  "author": "Lober26",
+  "section": "Status Bar",
+  "description": "DuoBar Ring combines battery level, Wi-Fi and cellular signal on the right side of the status bar. Adjust the gap from Dynamic Island or lock the position. Inspired by DuoBar by 34306. Enable only one style at a time.",
+  "prefs": [
+    {
+      "key": "size",
+      "title": "Size (%)",
+      "kind": "slider",
+      "default": 100,
+      "min": 70,
+      "max": 130,
+      "step": 5
+    },
+    {
+      "key": "fixedX",
+      "title": "Lock horizontal position",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "offsetX",
+      "title": "Left (−) / right (+), pt",
+      "kind": "slider",
+      "default": 0,
+      "min": -40,
+      "max": 40,
+      "step": 1
+    },
+    {
+      "kind": "note",
+      "title": "The offset applies in all modes. Locking the position pins the indicator relative to the right edge. Dynamic Island may cover it when expanded."
+    },
+    {
+      "key": "followIsland",
+      "title": "Follow Dynamic Island",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "islandGap",
+      "title": "Island gap (pt)",
+      "kind": "slider",
+      "default": 6,
+      "min": 0,
+      "max": 16,
+      "step": 1
+    },
+    {
+      "kind": "note",
+      "title": "If iOS does not report the edge of Dynamic Island, the gap starts at the left edge of the signal icons. Screen space may limit the gap."
+    },
+    {
+      "key": "showPercent",
+      "title": "Show battery percentage",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "use4G",
+      "title": "Show 4G instead of LTE",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "kind": "note",
+      "title": "This only changes the label. If the network type is unavailable and there is a cellular signal without Wi-Fi, the indicator shows LTE or 4G."
+    },
+    {
+      "kind": "note",
+      "title": "Available space in the status bar limits the size."
+    }
+  ]
+}

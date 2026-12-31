@@ -1,0 +1,6 @@
+DuoBar Ring 1.1.0 by Lober26
+https://github.com/LoberJailed/Lober26-Source/blob/main/stable-en.json
+Git blob e4b37cb54d445b428f7b72e5814392f258095b3b
+Package ID: com.lober26.duobar.ring
+tweak.js = decoded script field, unchanged. package.json = remaining fields.
+SHA-256 (tweak.js): 4edf6152f8a1f55d0fa34a0ad0b55b96d39b3a32f828c5180a44d546b4fa51a7

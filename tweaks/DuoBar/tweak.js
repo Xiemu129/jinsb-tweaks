@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.2';
+const ring = true, build = 'Ring 1.1.3';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -31,7 +31,33 @@ function png(rows) {
     chunk('PLTE',Array(48).fill(255)),chunk('tRNS',Array.from({length:16},(_,i)=>17*i)),
     chunk('IDAT',z),chunk('IEND',[])));
 }
-function masks(percent,wifi,cell,showPercent=true,second=-1) {
+// Keep the digits and bolt centered as a group. The bolt is part of the
+// template mask, so it follows the status bar tint without font substitution.
+function chargeLayout(percent) {
+  const digits=percent===100?13.3:percent<10?6.3:11.7;
+  const gap=.45, w=percent===100?4.55:5.1, h=percent===100?6.9:7.6;
+  const x=(width-digits-gap-w)/2;
+  return {frame:[x,0,digits,10], left:x+digits+gap, top:5-h/2,w,h};
+}
+// Solid slanted bolt with a broad waist. Supersample only its small bounding box.
+function boltAlpha(x,y,b) {
+  const u=(x-b.left)/b.w, v=(y-b.top)/b.h;
+  if (u<-.05 || u>1.05 || v<-.05 || v>1.05) return 0;
+  let hits=0;
+  for (let j=-3;j<=3;j+=2) {
+    const t=v+j/(8*scale*b.h);
+    if (t<0 || t>1) continue;
+    const l=t<.59?.68-1.15*t:.47-.27*(t-.59);
+    const r=t<.41?.77-.32*t:1-1.01*(t-.41);
+    for (let i=-3;i<=3;i+=2) {
+      const p=u+i/(8*scale*b.w);
+      if (p>=l && p<=r) hits++;
+    }
+  }
+  return hits/16;
+}
+function masks(percent,wifi,cell,showPercent=true,second=-1,charging=false) {
+  const bolt=ring && charging && showPercent?chargeLayout(percent):null;
   const dual=ring && second>=0;
   const ink=[],charge=[],wireless=[];
   const coverage=d=>Math.min(1,Math.max(0,.5-scale*d));
@@ -44,7 +70,7 @@ function masks(percent,wifi,cell,showPercent=true,second=-1) {
       let outline=0, progress=0;
       if (ring) {
         const angle=Math.atan2(dy,Math.abs(dx))*180/Math.PI;
-        const start=showPercent?53:90;
+        const start=showPercent?(bolt?46:53):90;
         const t=Math.max(-start,Math.min(31,angle));
         const rad=t*Math.PI/180;
         outline=dot(Math.abs(dx)-14.6*Math.cos(rad),dy-14.6*Math.sin(rad),1.22);
@@ -69,6 +95,7 @@ function masks(percent,wifi,cell,showPercent=true,second=-1) {
           fg=Math.max(fg,dot(dx-offset,y-cy,ring?1.52:1.34)*(k<cell?1:.32));
         }
       }
+      if (bolt && y<10) fg=Math.max(fg,boltAlpha(x,y,bolt));
       let signalInk=0;
       if (wifi>=0) {
         const wx=x-(ring?17:showPercent?46:31), wy=y-(ring?(showPercent?21.6:20):14);
@@ -524,17 +551,24 @@ function update(item) {
   const {panel,images,label,network,wireless}=item.ui;
   if (wifi<0 && !radio) radio=(cell>=0 && systemBadge(item.owners,type)) || '—';
   if (radio) fitBadge(item.ui,radioNode,badge || {text:radio,labels:[]});
-  const bitmapKey=[pct,wifi,cell,second,showPercent].join(':');
-  const key=[bitmapKey,charging,radio].join(':');
+  const bitmapKey=[pct,wifi,cell,second,showPercent,charging].join(':');
+  const key=[bitmapKey,radio].join(':');
   if (item.key!==key || !item.attached) {
     if (cachedKey!==bitmapKey) {
-      cachedImages=masks(pct,wifi,cell,showPercent,second).map(data=>data?image(data):null);
+      cachedImages=masks(pct,wifi,cell,showPercent,second,charging).map(data=>data?image(data):null);
       cachedKey=bitmapKey;
     }
     images.forEach((v,i)=>v.setImage_(cachedImages[i]));
     const colors=cls('UIColor');
     images[1].setTintColor_(pct<=20 && !charging ? colors.systemRedColor() : colors.systemGreenColor());
-    label.setText_(String(pct)+(ring?'':'%')+(charging?'ϟ':''));
+    if (ring) {
+      label.setFrame_(charging?chargeLayout(pct).frame:[6,0,22,10]);
+      const font=cls('UIFont');
+      let face;
+      try { face=font.systemFontOfSize_weight_(charging && pct===100?8.4:9.6,.4); } catch (_) {}
+      label.setFont_(face || font.boldSystemFontOfSize_(9.6));
+    }
+    label.setText_(String(pct)+(ring?'':'%'));
     label.setHidden_(!showPercent);
     network.setCenter_(ring?[17,showPercent?17.5:16]:[showPercent?46:31,10]);
     switchGlyph(item,radio,cachedImages[2]);

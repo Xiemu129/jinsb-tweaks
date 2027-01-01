@@ -877,7 +877,7 @@ function tick() {
 
 function applyPrefs() {
     gEnabled = P("enabled") === undefined ? true : !!P("enabled");
-    gOnline = P("onlineLyrics") === undefined ? true : !!P("onlineLyrics");
+    gOnline = true;
     if (!gEnabled) setLabelVisible(false);
     requestIslandSizeRefresh();
 }

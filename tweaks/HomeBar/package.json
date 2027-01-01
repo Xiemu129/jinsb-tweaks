@@ -1,54 +1,54 @@
 {
   "id": "com.nexium.homebar",
-  "name": "HomeBar",
-  "version": "1.1.1",
+  "name": "HomeBar 手势条",
+  "version": "1.1.2",
   "author": "nexium",
-  "description": "A permanently visible, custom-coloured home indicator. A transparent high-level SpringBoard window draws a rounded pill at the bottom of the screen over apps, so the bar stays visible instead of fading out.",
-  "section": "Home Screen",
+  "description": "仅在 App 内常驻显示底部手势条，尺寸和位置跟随系统。支持自定义颜色、渐变样式、流光动画和不透明度。",
+  "section": "界面美化",
   "prefs": [
     {
       "key": "color",
-      "title": "Home bar color",
+      "title": "手势条颜色",
       "kind": "choice",
-      "default": "White",
+      "default": "白色",
       "options": [
-        "White",
-        "Black",
-        "Red",
-        "Green",
-        "Blue",
-        "Purple",
-        "Pink",
-        "Orange",
-        "Yellow",
-        "Cyan",
-        "Custom"
+        "白色",
+        "黑色",
+        "红色",
+        "绿色",
+        "蓝色",
+        "紫色",
+        "粉色",
+        "橙色",
+        "黄色",
+        "青色",
+        "自定义"
       ]
     },
     {
       "key": "style",
-      "title": "Fill style",
+      "title": "填充样式",
       "kind": "choice",
-      "default": "Solid",
+      "default": "纯色",
       "options": [
-        "Solid",
-        "Sunset",
-        "Ocean",
-        "Aurora",
-        "Fire",
-        "Candy",
-        "Mint"
+        "纯色",
+        "落日",
+        "海洋",
+        "极光",
+        "火焰",
+        "糖果",
+        "薄荷"
       ]
     },
     {
       "key": "shimmer",
-      "title": "Animated colour shimmer",
+      "title": "流光动画",
       "kind": "switch",
       "default": true
     },
     {
       "key": "shimmerSpeed",
-      "title": "Shimmer cycle (seconds)",
+      "title": "流光周期（秒）",
       "kind": "slider",
       "default": 4,
       "min": 1,
@@ -57,52 +57,19 @@
     },
     {
       "key": "customColor",
-      "title": "Custom color (#RRGGBB)",
+      "title": "自定义颜色（#RRGGBB）",
       "kind": "text",
       "default": "#FF2D55"
     },
     {
-      "key": "width",
-      "title": "Width (pt)",
-      "kind": "slider",
-      "default": 150,
-      "min": 60,
-      "max": 260,
-      "step": 1
-    },
-    {
-      "key": "height",
-      "title": "Height (pt)",
-      "kind": "slider",
-      "default": 9,
-      "min": 3,
-      "max": 20,
-      "step": 1
-    },
-    {
-      "key": "bottomInset",
-      "title": "Bottom inset (pt)",
-      "kind": "slider",
-      "default": 7,
-      "min": 0,
-      "max": 30,
-      "step": 1
-    },
-    {
       "key": "keepNative",
-      "title": "Keep native SpringBoard home bar visible",
+      "title": "在 App 内保留系统手势条",
       "kind": "switch",
       "default": false
     },
     {
-      "key": "coverNative",
-      "title": "Cover the native indicator area (minimum 160x10)",
-      "kind": "switch",
-      "default": true
-    },
-    {
       "key": "opacity",
-      "title": "Home bar opacity (%)",
+      "title": "不透明度（%）",
       "kind": "slider",
       "default": 100,
       "min": 0,
@@ -111,7 +78,7 @@
     },
     {
       "kind": "note",
-      "title": "The coloured pill is drawn by a SpringBoard overlay window, so it stays visible over apps. Turn the tweak off to restore the stock bar."
+      "title": "仅在 App 内常驻显示，尺寸和位置跟随系统。返回主屏幕、锁屏或进入系统界面时恢复系统显示方式。"
     }
   ]
 }

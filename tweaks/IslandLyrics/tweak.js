@@ -816,12 +816,65 @@ function normalizeAccent(c) {
     if (mx > 0.001 && mx < 0.6) { const k = 0.72 / mx; r = Math.min(1, r * k); g = Math.min(1, g * k); b = Math.min(1, b * k); }
     return { r: r, g: g, b: b };
 }
+function mixRGB(c, target, t) {
+    return { r: c.r + (target.r - c.r) * t, g: c.g + (target.g - c.g) * t, b: c.b + (target.b - c.b) * t };
+}
+function bumpBrightness(c, minMax) {
+    const mx = Math.max(c.r, c.g, c.b);
+    if (mx <= 0.001 || mx >= minMax) return c;
+    const k = minMax / mx;
+    return { r: Math.min(1, c.r * k), g: Math.min(1, c.g * k), b: Math.min(1, c.b * k) };
+}
+function buildLyricPattern(height) {
+    try {
+        if (!gAccentRGB) return null;
+        const top = bumpBrightness(mixRGB(gAccentRGB, { r: 1, g: 1, b: 1 }, 0.55), 0.92);
+        const bottom = bumpBrightness(mixRGB(gAccentRGB, { r: 0, g: 0, b: 0 }, 0.12), 0.62);
+        const CF = K("CIFilter"), CC = K("CIColor"), CV = K("CIVector"), CTX = K("CIContext");
+        if (!CF || !CC || !CV || !CTX) return null;
+        const f = Q(CF, "filterWithName:", "CILinearGradient");
+        if (!f) return null;
+        const c0 = Q(CC, "colorWithRed:green:blue:alpha:", bottom.r, bottom.g, bottom.b, 1);
+        const c1 = Q(CC, "colorWithRed:green:blue:alpha:", top.r, top.g, top.b, 1);
+        const p0 = Q(CV, "vectorWithX:Y:", 0, 0);
+        const p1 = Q(CV, "vectorWithX:Y:", 0, 1);
+        if (!c0 || !c1 || !p0 || !p1) return null;
+        Q(f, "setValue:forKey:", c0, "inputColor0");
+        Q(f, "setValue:forKey:", c1, "inputColor1");
+        Q(f, "setValue:forKey:", p0, "inputPoint0");
+        Q(f, "setValue:forKey:", p1, "inputPoint1");
+        let ci = Q(f, "outputImage");
+        if (!ci) return null;
+        const pxH = Math.max(8, Math.round(height * 3));
+        ci = Q(ci, "imageByCroppingToRect:", [0, 0, 1, pxH]);
+        if (!ci) return null;
+        const ctx = Q(CTX, "contextWithOptions:", null);
+        if (!ctx) return null;
+        const cg = Q(ctx, "createCGImage:fromRect:", ci, [0, 0, 1, pxH]);
+        if (!cg) return null;
+        const img = Q(K("UIImage"), "imageWithCGImage:scale:orientation:", cg, 3, 0);
+        if (!img) return null;
+        return Q(K("UIColor"), "colorWithPatternImage:", img);
+    } catch (e) { say("gradient err=" + e); return null; }
+}
 function applyLyricColor() {
     if (!gLabel) return;
-    let col = null;
-    if (gAccentPref && gAccentColor) col = gAccentColor;
-    if (!col) col = Q(K("UIColor"), "whiteColor");
-    if (col) Q(gLabel, "setTextColor:", col);
+    if (gAccentPref && gAccentColor && gAccentRGB) {
+        const fr = Q(gLabel, "frame");
+        const lh = fr ? num(fr[3]) : 0;
+        if (!(lh > 0)) return;
+        const key = gAccentHex + "|" + Math.round(lh);
+        if (key !== gLyricColorKey) {
+            gLyricColorKey = key;
+            gLyricPattern = buildLyricPattern(lh);
+            if (!gLyricPattern) say("gradient pattern nil");
+        }
+        const col = gLyricPattern || gAccentColor;
+        if (col) Q(gLabel, "setTextColor:", col);
+    } else {
+        const c = Q(K("UIColor"), "whiteColor");
+        if (c) Q(gLabel, "setTextColor:", c);
+    }
 }function cgColorFromValue(cg) {
     try {
         if (!cg) return null;
@@ -910,7 +963,7 @@ function findHostAccentColor(host) {
 
 function ensureAccent(info) {
     if (!gAccentPref) {
-        if (gAccentColor) { gAccentColor = null; gAccentKey = ""; }
+        if (gAccentColor) { gAccentColor = null; gAccentKey = ""; gAccentRGB = null; gLyricColorKey = ""; }
         return;
     }
     if (!gHost) return;
@@ -927,6 +980,8 @@ function ensureAccent(info) {
         const u = Q(K("UIColor"), "colorWithRed:green:blue:alpha:", c.r, c.g, c.b, 1);
         if (u) {
             gAccentColor = u;
+            gAccentRGB = c;
+            gLyricColorKey = "";
             gAccentHex = [c.r, c.g, c.b].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
             say("accent #" + gAccentHex + " src=" + found.info + " song=" + (gSongTitle || "").slice(0, 20));
             applyLyricColor();

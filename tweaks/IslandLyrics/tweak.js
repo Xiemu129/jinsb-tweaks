@@ -694,19 +694,10 @@ function hostStateSig() {
     const parts = [];
     try {
         if (gHost) {
-            const b = Q(gHost, "bounds");
-            const f = Q(gHost, "frame");
             const tr = Q(gHost, "transform");
             const al = Q(gHost, "alpha");
-            const w = Q(gHost, "window");
-            const hf = w ? Q(w, "frame") : null;
-            parts.push(b ? Math.round(num(b[2])) + "x" + Math.round(num(b[3])) : "-");
-            parts.push(f ? [f[0], f[1], f[2], f[3]].map(x => Math.round(num(x))).join(",") : "-");
             parts.push(tr && tr.length >= 6 ? tr.map(x => Math.round(num(x) * 100)).join(",") : "-");
             parts.push(al == null ? "-" : String(Math.round(num(al) * 100)));
-            if (hf) parts.push([hf[1], hf[3]].map(x => Math.round(num(x))).join(","));
-            const sv = Q(gHost, "superview");
-            parts.push(sv ? className(sv) : "-");
         }
     } catch (e) {}
     for (const name of ["SBSystemApertureContainerView", "_SBSystemApertureMagiciansCurtainView"]) {
@@ -738,26 +729,7 @@ function tick() {
             return;
         }
         gHideAt = 0;
-        const compact = apertureCompact();
-        if (compact === false) {
-            gWasExpanded = true;
-            setLabelVisible(false);
-            return;
-        }
-        if (gElement) {
-            const lm = layoutModeOf(gElement);
-            if (isFinite(lm) && lm !== 2) { setLabelVisible(false); return; }
-        }
-        if (gWasExpanded) { gWasExpanded = false; gLabelFrameSig = ""; }
         const now = Date.now() / 1000;
-        const hsig = hostStateSig();
-        if (hsig !== gHostSig) {
-            gHostSig = hsig;
-            gStableSince = now;
-            setLabelVisible(false);
-            return;
-        }
-        if (now - gStableSince < 0.5) { setLabelVisible(false); return; }
         const cur = info.elapsed + Math.max(0, now - info.time) * (info.rate || 1);
         const live = detectLive(info);
         let rawLyrics = info.lyrics || null, lyricSrc = rawLyrics ? "np" : "none";
@@ -798,12 +770,25 @@ function tick() {
             }
         }
         gDispLine = lyric;
+        if (gLabel) applyLabelText();
+
+        // presentation gating: hide only during real island transitions, never skip the lyric update above
+        let allow = true;
+        const compact = apertureCompact();
+        if (compact === false) { gWasExpanded = true; allow = false; }
+        else if (gElement) {
+            const lm = layoutModeOf(gElement);
+            if (isFinite(lm) && lm !== 2) allow = false;
+        }
+        if (gWasExpanded && allow) { gWasExpanded = false; gLabelFrameSig = ""; }
+        const tsig = hostStateSig();
+        if (tsig !== gHostSig) { gHostSig = tsig; gStableSince = now; allow = false; }
+        else if (now - gStableSince < 0.5) allow = false;
+        if (!allow) { setLabelVisible(false); return; }
+        gShowLabel = true;
         if (gLabel) {
             if (gHost && gElement) attachLabel(gHost, gElement);
-            applyLabelText();
             setLabelVisible(true);
-        } else {
-            gShowLabel = true;
         }
         if (gLastTitle !== info.title && info.title) {
             gLastTitle = info.title;

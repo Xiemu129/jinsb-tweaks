@@ -18,6 +18,7 @@ button { background:transparent; border:0; color:#eee; font:inherit; cursor:poin
 #copy:hover { background:#28282c }
 #copy:active { opacity:.7 }
 #copy svg { color:#bcbcc2 }
+#description { margin:6px 0 20px; overflow-wrap:anywhere }
 #feedback { font-size:14px; margin-top:6px }
 ul { list-style:none; padding:0; margin:24px 0 0 }
 li { display:flex; align-items:center; gap:14px; padding:16px 0; border-top:1px solid #262628; overflow-wrap:anywhere }
@@ -41,6 +42,7 @@ a { color:#ddd }
 <body>
 <main>
 <h1>F1Z’s Repo</h1>
+<p id="description" hidden></p>
 <p>打开 JinSB → 源 → ＋，粘贴下方地址</p>
 <button id="copy" type="button" aria-label="复制插件源地址">
 <span id="url">https://xiemux.com/jinsb-tweaks/</span>
@@ -86,6 +88,9 @@ async function loadSource() {
       return row;
     });
     select('h1').textContent = repo.name;
+    const description = select('#description');
+    description.textContent = (repo.description || '').trim();
+    description.hidden = !description.textContent;
     select('ul').replaceChildren(...rows);
   } catch {
     select('#error').hidden = false;

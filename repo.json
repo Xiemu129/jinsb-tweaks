@@ -27,12 +27,12 @@
   {
    "id": "com.xiemu.homebar",
    "name": "HomeBar 手势条",
-   "version": "1.1.7",
+   "version": "1.1.5",
    "author": "F1Z",
    "description": "仅在 App 内常驻显示底部手势条，尺寸和位置跟随系统。支持自动切换黑白、自定义颜色、渐变、流光和不透明度。",
    "section": "界面美化",
-   "file": "packages/com.xiemu.homebar-1.1.7.json",
-   "sha256": "6b3273a8273ce8755d2ac15e97186f8e91498e06a2309cb22303815f1bcf3a28"
+   "file": "packages/com.xiemu.homebar-1.1.5.json",
+   "sha256": "50169627655ea4796d8183b1eb56a75d7ae46ab9cda60087e8cf67c33daf4fcf"
   }
  ],
  "icon": "icons/f1z-repo.jpg"

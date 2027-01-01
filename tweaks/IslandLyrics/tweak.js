@@ -56,6 +56,34 @@ function normText(v) {
 function isMetaTitle(v) {
     return /^\s*(作词|作曲|编曲|混音|母带|制作人?|出品|监制|和声|录音|吉他|贝斯|鼓|词|曲|OP|SP|原唱|演唱|策划|统筹|发行|填词|谱曲|文案|封面|混音师|录音师|制作公司|音乐统筹)\s*[:：]/.test(String(v || ""));
 }
+function cjkCount(v) {
+    const m = String(v || "").match(/[\u3400-\u4dbf\u4e00-\u9fff]/g);
+    return m ? m.length : 0;
+}
+function looksLyric(v) {
+    const t = String(v || "").trim();
+    if (!t || t.length < 4) return false;
+    if (isMetaTitle(t)) return true;
+    if (/[\/&]|feat\.| ft\./i.test(t)) return false;
+    if (t.indexOf(" - ") >= 0) return false;
+    if (/[，。！？]/.test(t)) return true;
+    if (cjkCount(t) >= 8) return true;
+    const words = t.split(/\s+/).filter(Boolean);
+    if (words.length >= 5 && t.length >= 20) return true;
+    return false;
+}
+function detectLive(info) {
+    const t = info.title || "", a = info.artist || "";
+    if (looksLyric(a) && !looksLyric(t)) {
+        return { line: a, songTitle: t, songArtist: "", pattern: "artist" };
+    }
+    if (looksLyric(t) && a.indexOf("/") >= 0) {
+        const i = a.lastIndexOf("/");
+        const origTitle = a.slice(i + 1).trim(), origArtist = a.slice(0, i).trim();
+        if (origTitle) return { line: t, songTitle: origTitle, songArtist: origArtist, pattern: "title" };
+    }
+    return null;
+}
 function matchSong(s, title, artist, duration) {
     let ts = 0, as = 0, ds = 0;
     const nt = normText(title), ns = normText(s && s.name);
@@ -95,36 +123,39 @@ function fetchLyricsNetEase(title, artist, duration) {
     if (!title) return null;
     const t0 = Date.now();
     try {
-        const q = encodeURIComponent(title + (artist ? " " + artist : ""));
-        const txt = netGetText("https://music.163.com/api/search/get/web?s=" + q + "&type=1&limit=8&offset=0");
-        if (!txt) { say("online search failed"); return null; }
-        let d = null; try { d = JSON.parse(txt); } catch (e) { say("online json fail"); return null; }
-        const songs = d && d.result && d.result.songs;
-        if (!songs || !songs.length) { say("online no result " + title); return null; }
-        const ranked = [];
-        for (const s of songs) {
-            const m = matchSong(s, title, artist, duration);
-            if (m.ts >= 2 && m.total >= 5) ranked.push({ s: s, sc: m.total, ts: m.ts, as: m.as, ds: m.ds });
-        }
-        ranked.sort((a, b) => b.sc - a.sc);
-        for (const r of ranked.slice(0, 2)) {
-            const id = r.s && r.s.id;
-            if (!id) continue;
-            const lt = netGetText("https://music.163.com/api/song/lyric?id=" + id + "&lv=1&kv=1&tv=-1");
-            if (!lt) continue;
-            let ld = null; try { ld = JSON.parse(lt); } catch (e) { continue; }
-            const raw = ld && ld.lrc && ld.lrc.lyric;
-            if (typeof raw === "string" && raw.replace(/\s+/g, "")) {
-                const an = ((r.s.artists || []).map(x => x && x.name).filter(Boolean)).join("/");
-                say("online matched " + (r.s.name || "") + " by " + an + " sc=" + r.sc + " len=" + raw.length + " " + (Date.now() - t0) + "ms");
-                return raw;
+        const queries = [];
+        if (artist) queries.push(title + " " + artist);
+        queries.push(title);  // title-only fallback also covers a polluted artist field
+        for (const q of queries) {
+            const txt = netGetText("https://music.163.com/api/search/get/web?s=" + encodeURIComponent(q) + "&type=1&limit=8&offset=0");
+            if (!txt) { say("online search failed"); continue; }
+            let d = null; try { d = JSON.parse(txt); } catch (e) { say("online json fail"); continue; }
+            const songs = d && d.result && d.result.songs;
+            if (!songs || !songs.length) { say("online no result " + q); continue; }
+            const ranked = [];
+            for (const sc0 of songs) {
+                const m = matchSong(sc0, title, artist, duration);
+                if (m.ts >= 2 && m.total >= 5) ranked.push({ s: sc0, sc: m.total, ts: m.ts, as: m.as, ds: m.ds });
             }
+            ranked.sort((a, b) => b.sc - a.sc);
+            for (const r of ranked.slice(0, 2)) {
+                const id = r.s && r.s.id;
+                if (!id) continue;
+                const lt = netGetText("https://music.163.com/api/song/lyric?id=" + id + "&lv=1&kv=1&tv=-1");
+                if (!lt) continue;
+                let ld = null; try { ld = JSON.parse(lt); } catch (e) { continue; }
+                const raw = ld && ld.lrc && ld.lrc.lyric;
+                if (typeof raw === "string" && raw.replace(/\s+/g, "")) {
+                    const an = ((r.s.artists || []).map(x => x && x.name).filter(Boolean)).join("/");
+                    say("online matched " + (r.s.name || "") + " by " + an + " sc=" + r.sc + " q=" + (q === title ? "title" : "title+artist") + " len=" + raw.length + " " + (Date.now() - t0) + "ms");
+                    return raw;
+                }
+            }
+            say("online no lyric " + q + " cand=" + ranked.length + " " + (Date.now() - t0) + "ms");
         }
-        say("online no lyric " + title + " cand=" + ranked.length + " " + (Date.now() - t0) + "ms");
     } catch (e) { say("online err=" + e); }
     return null;
 }
-
 const DEF = { enabled: true, onlineLyrics: true, extraHeight: 20, extraWidth: 0 };
 function P(k) { const v = pref(k); return v === undefined || v === null ? DEF[k] : v; }
 function npref(k, lo, hi) { const v = num(P(k)); return Math.max(lo, Math.min(hi, isFinite(v) ? v : DEF[k])); }
@@ -318,7 +349,10 @@ function readNowPlaying() {
         return null;
     }
     if (gBundleId !== bundle) gBundleId = bundle;
-    return { title, artist, lyrics, elapsed: isFinite(elapsed) ? elapsed : 0, duration: isFinite(duration) ? duration : 0,
+    let album = null;
+    if (meta) album = S(Q(meta, "albumName"));
+    if (!album && dict) album = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoAlbum", "Album", "album"]);
+    return { title, artist, album, lyrics, elapsed: isFinite(elapsed) ? elapsed : 0, duration: isFinite(duration) ? duration : 0,
              rate: isFinite(rate) ? rate : 1, playing: isPlaying, artData, bundle, time: Date.now() / 1000 };
 }
 function updateSongIdentity(info) {
@@ -608,12 +642,24 @@ function tick() {
         if (compact === false) { setLabelVisible(false); return; }
         const now = Date.now() / 1000;
         const cur = info.elapsed + Math.max(0, now - info.time) * (info.rate || 1);
+        const live = detectLive(info);
         let rawLyrics = info.lyrics || null, lyricSrc = rawLyrics ? "np" : "none";
-        if (!rawLyrics) {
-            const ol = onlineLyrics(info, now);
-            if (ol) { rawLyrics = ol; lyricSrc = "online"; }
+        let lyric = null;
+        if (live) {
+            lyric = live.line;
+            lyricSrc = "live-" + live.pattern;
+            gSongTitle = live.songTitle || gSongTitle;
+            gSongArtist = live.songArtist || "";
+            gSongDur = info.duration || 0;
+            gSongSeenAt = 0;
+            gSongBundle = info.bundle || null;
+        } else {
+            if (!rawLyrics) {
+                const ol = onlineLyrics(info, now);
+                if (ol) { rawLyrics = ol; lyricSrc = "online"; }
+            }
+            lyric = pickLyric(rawLyrics, cur, info.duration) || info.title || "正在播放";
         }
-        const lyric = pickLyric(rawLyrics, cur, info.duration) || info.title || "正在播放";
         gDispLine = lyric;
         if (gLabel) {
             applyLabelText();
@@ -623,7 +669,7 @@ function tick() {
         }
         if (gLastTitle !== info.title && info.title) {
             gLastTitle = info.title;
-            say("playing title=" + (info.title || "-") + " artist=" + (info.artist || "-") + " lyrics=" + (rawLyrics ? rawLyrics.length : 0) + " src=" + lyricSrc + " line=" + lyric);
+            say("playing title=" + (info.title || "-") + " artist=" + (info.artist || "-") + " album=" + (info.album || "-") + " lyrics=" + (rawLyrics ? rawLyrics.length : 0) + " src=" + lyricSrc + " line=" + lyric);
         }
     } catch (e) { say("tick err=" + e); }
 }

@@ -772,7 +772,7 @@ function tick() {
         gDispLine = lyric;
         if (gLabel) applyLabelText();
 
-        // presentation gating: hide only during real island transitions, never skip the lyric update above
+        // presentation gating: hide only when the island is actually expanded, never on small touch jitter
         let allow = true;
         const compact = apertureCompact();
         if (compact === false) { gWasExpanded = true; allow = false; }
@@ -781,9 +781,6 @@ function tick() {
             if (isFinite(lm) && lm !== 2) allow = false;
         }
         if (gWasExpanded && allow) { gWasExpanded = false; gLabelFrameSig = ""; }
-        const tsig = hostStateSig();
-        if (tsig !== gHostSig) { gHostSig = tsig; gStableSince = now; allow = false; }
-        else if (now - gStableSince < 0.5) allow = false;
         if (!allow) { setLabelVisible(false); return; }
         gShowLabel = true;
         if (gLabel) {

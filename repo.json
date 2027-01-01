@@ -45,6 +45,17 @@
    "file": "packages/com.xiemu.notisland-1.0.6.json",
    "sha256": "44df934675ec595478c3104ed9ff95c6a121ad86579bfcfd5c9ca5ff1aa2f0fe",
    "icon": "icons/com.xiemu.notisland-dark.png"
+  },
+  {
+   "id": "com.xiemu.islandlyrics",
+   "name": "灵动岛歌词",
+   "version": "0.1.0",
+   "author": "F1Z",
+   "description": "在灵动岛显示当前播放歌曲的专辑封面、当前歌词和波形图标。",
+   "section": "灵动岛",
+   "file": "packages/com.xiemu.islandlyrics-0.1.0.json",
+   "sha256": "df58365b5fd341ca48efa7fd2f9e6b059fc52b214f954b08c193d238753cf7a8",
+   "icon": "icons/com.xiemu.islandlyrics.png"
   }
  ],
  "icon": "icons/f1z-repo.jpg"

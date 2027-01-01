@@ -384,7 +384,7 @@ function onlineLyrics(info, now) {
 // ---------- native Dynamic Island (SBSystemApertureSceneElement) ----------
 let gLabel = null, gHost = null, gElement = null, gHostTag = "", gLabelAttached = false, gLabelFrameSig = "";
 let gLabelShown = false, gAttachLogged = false, gNativeHookOk = false, gOutsetsHookOk = false;
-let gNativeErrLogged = false, gOutsetsSig = "", gModeLogged = "", gHooksTried = false, gLineText = null, gHostErrLogged = false;
+let gNativeErrLogged = false, gOutsetsSig = "", gModeLogged = "", gHooksTried = false, gLineText = null, gHostErrLogged = false, gLayoutLogged = "";
 
 function canInstance(C, sel) { try { return Q(C, "instancesRespondToSelector:", sel) === true; } catch (e) { return false; } }
 function identityTag(o) {
@@ -479,6 +479,37 @@ function applyLabelText() {
     if (!gLabel) return;
     if (gDispLine && gDispLine !== gLineText) { gLineText = gDispLine; Q(gLabel, "setText:", gDispLine); }
 }
+function contentBottomOf(host) {
+    let bottom = 0;
+    try {
+        const hb = Q(host, "bounds");
+        const hw = hb ? num(hb[2]) : 0, hh = hb ? num(hb[3]) : 0;
+        const visit = function (v, depth) {
+            if (!v || depth > 5) return;
+            const arr = list(Q(v, "subviews"));
+            for (const c of arr) {
+                if (!c || c === gLabel) continue;
+                try {
+                    if (Q(c, "isHidden") === true) continue;
+                    const fr = Q(c, "frame");
+                    const fw = fr ? num(fr[2]) : 0, fh = fr ? num(fr[3]) : 0;
+                    if (!(fw > 0) || !(fh > 0)) continue;
+                    const b = Q(c, "bounds");
+                    if (fw >= hw * 0.92 && fh >= hh * 0.92) { visit(c, depth + 1); continue; }
+                    let rect = null;
+                    if (has(c, "convertRect:toView:")) rect = Q(c, "convertRect:toView:", b, host);
+                    if (rect && rect.length >= 4) {
+                        const bb = num(rect[1]) + num(rect[3]);
+                        if (isFinite(bb) && bb > bottom) bottom = bb;
+                    }
+                    visit(c, depth + 1);
+                } catch (e) {}
+            }
+        };
+        visit(host, 0);
+    } catch (e) {}
+    return bottom;
+}
 function attachLabel(host, el) {
     const label = ensureLabel();
     if (!label || !host) return;
@@ -494,10 +525,20 @@ function attachLabel(host, el) {
         const b = Q(host, "bounds");
         const w = b ? num(b[2]) : 0, h = b ? num(b[3]) : 0;
         if (w > 0 && h > 0) {
-            const sig = tag + "|" + Math.round(w) + "|" + Math.round(h);
+            const cb = contentBottomOf(host);
+            let lh = 16;
+            let ly = Math.round((isFinite(cb) ? cb : 0) + 4);
+            if (!(ly > 0)) ly = Math.max(0, h - 20);
+            if (ly + lh > h - 2) ly = Math.max(0, h - 2 - lh);
+            const lx = 12, lw = Math.max(40, w - 24);
+            const sig = tag + "|" + Math.round(w) + "|" + Math.round(h) + "|" + ly + "|" + Math.round(cb);
             if (sig !== gLabelFrameSig) {
                 gLabelFrameSig = sig;
-                Q(label, "setFrame:", [4, Math.max(0, h - 20), Math.max(0, w - 8), 18]);
+                Q(label, "setFrame:", [lx, ly, lw, lh]);
+                if (gAttachLogged && gLayoutLogged !== sig) {
+                    gLayoutLogged = sig;
+                    say("layout host=" + Math.round(w) + "x" + Math.round(h) + " contentBottom=" + Math.round(cb) + " labelY=" + ly + " labelW=" + Math.round(lw));
+                }
             }
         }
         applyLabelText();
@@ -562,7 +603,8 @@ function onPreferredOutsets(self, orig, mode, suggested, maximum) {
         if (!isNowPlayingId(elementId(self))) return base;
         if (Number(mode) !== 2) return base;
         if (!Array.isArray(base) || base.length < 4) return base;
-        const eh = npref("extraHeight", -20, 60), ew = npref("extraWidth", 0, 80);
+        const userEh = npref("extraHeight", 0, 60), ew = npref("extraWidth", 0, 80);
+        const eh = userEh + 10;  // automatic padding so the lyric line sits clear of the artwork
         const out = base.slice();
         out[2] = Number(out[2]) - eh;
         out[1] = Number(out[1]) - ew / 2;

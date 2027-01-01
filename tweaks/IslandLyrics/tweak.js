@@ -129,6 +129,20 @@ function detectSpotify(t, a, bundle) {
     }
     return null;
 }
+function detectNetEase(t, a, al) {
+    if (!t) return null;
+    // NetEase may write the current lyric line into Title, Artist or Album
+    if (looksLyric(t) && gSongTitle && normText(gSongTitle) !== normText(t)) {
+        return { line: t, songTitle: gSongTitle, songArtist: gSongArtist || "", pattern: "netease-title" };
+    }
+    if (looksLyric(a) && !looksLyric(t)) {
+        return { line: a, songTitle: t || gSongTitle || "", songArtist: "", pattern: "netease-artist" };
+    }
+    if (looksLyric(al) && !looksLyric(t)) {
+        return { line: al, songTitle: t || gSongTitle || "", songArtist: a || "", pattern: "netease-album" };
+    }
+    return null;
+}
 function detectLive(info) {
     const kind = playerKind(info.bundle);
     const t = String(info.title || "").trim();
@@ -136,7 +150,7 @@ function detectLive(info) {
     const al = String(info.album || "").trim();
     if (kind === "qq") return detectQQ(t, a, al);
     if (kind === "spotify") return detectSpotify(t, a, info.bundle);
-    if (kind === "netease") return null;  // standard now playing metadata: use system lyrics or online LRC
+    if (kind === "netease") return detectNetEase(t, a, al);
     // other players: generic title-as-lyric fallback when we already know the song
     if (looksLyric(t) && gSongTitle && normText(gSongTitle) !== normText(t)) {
         return { line: t, songTitle: gSongTitle, songArtist: gSongArtist || "", pattern: "title" };
@@ -447,6 +461,15 @@ function updateSongIdentity(info) {
             gSongSeenAt = now; gSongBundle = info.bundle || null;
         }
         return;
+    }
+    if (kind === "netease") {
+        if (looksLyric(a) && !looksLyric(t)) {
+            if (gSongTitle !== t || gSongArtist !== "") { gSongTitle = t; gSongArtist = ""; gSongDur = info.duration || 0; gSongSeenAt = now; gSongBundle = info.bundle || null; }
+            return;
+        }
+        if (looksLyric(t) || isMetaTitle(t)) {
+            if (gSongTitle && normText(gSongTitle) !== normText(t)) return;
+        }
     }
     if (gSongTitle !== t || gSongArtist !== a || gSongBundle !== info.bundle) {
         gSongTitle = t; gSongArtist = a; gSongDur = info.duration || 0;

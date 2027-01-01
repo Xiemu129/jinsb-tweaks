@@ -350,7 +350,7 @@ function onlineLyrics(info, now) {
 // ---------- native Dynamic Island (SBSystemApertureSceneElement) ----------
 let gLabel = null, gHost = null, gElement = null, gHostTag = "", gLabelAttached = false, gLabelFrameSig = "";
 let gLabelShown = false, gAttachLogged = false, gNativeHookOk = false, gOutsetsHookOk = false;
-let gNativeErrLogged = false, gOutsetsSig = "", gModeLogged = "", gHooksTried = false, gLineText = null;
+let gNativeErrLogged = false, gOutsetsSig = "", gModeLogged = "", gHooksTried = false, gLineText = null, gHostErrLogged = false;
 
 function canInstance(C, sel) { try { return Q(C, "instancesRespondToSelector:", sel) === true; } catch (e) { return false; } }
 function identityTag(o) {
@@ -364,6 +364,27 @@ function identityTag(o) {
 function elementId(el) { if (!el) return ""; const v = Q(el, "elementIdentifier"); return v == null ? "" : String(v); }
 function isNowPlayingId(id) { return /nowplaying/i.test(String(id || "")); }
 function layoutModeOf(el) { const v = Q(el, "layoutMode"); const n = Number(v); return isFinite(n) ? n : NaN; }
+
+function className(o) {
+    try {
+        const c = Q(o, "class");
+        if (!c) return "?";
+        const d = Q(c, "description");
+        return d == null ? "?" : String(d);
+    } catch (e) { return "?"; }
+}
+function findIslandHost(view) {
+    const hostCls = K("SAUIElementView");
+    let cur = view, depth = 0, chain = [];
+    if (!hostCls || !cur) return { host: null, chain: chain };
+    while (cur && depth < 7) {
+        chain.push(className(cur));
+        if (Q(cur, "isKindOfClass:", hostCls) === true) return { host: cur, chain: chain };
+        cur = Q(cur, "superview");
+        depth++;
+    }
+    return { host: null, chain: chain };
+}
 
 function ensureLabel() {
     if (gLabel) return gLabel;
@@ -429,7 +450,7 @@ function attachLabel(host, el) {
         setLabelVisible(gShowLabel);
         if (!gAttachLogged) {
             gAttachLogged = true;
-            say("native attached id=" + elementId(el) + " size=" + Math.round(w) + "x" + Math.round(h));
+            say("native attached id=" + elementId(el) + " host=" + className(host) + " size=" + Math.round(w) + "x" + Math.round(h) + " label=" + [4, Math.max(0, Math.round(h - 20)), Math.max(0, Math.round(w - 8)), 18].join(",") + " text=" + String(gDispLine || "").slice(0, 16));
         }
     } catch (e) {
         if (!gNativeErrLogged) { gNativeErrLogged = true; say("attach err=" + e); }
@@ -450,10 +471,25 @@ function onFrameInScene(self, orig, view) {
             return result;
         }
         if (!view) return result;
-        const host = Q(view, "superview");
-        if (!host) return result;
-        gElement = self; gHost = host;
-        attachLabel(host, self);
+        const found = findIslandHost(view);
+        if (!found.host) {
+            if (!gHostErrLogged) {
+                gHostErrLogged = true;
+                say("no SAUIElementView host chain=" + found.chain.join(">"));
+            }
+            return result;
+        }
+        const hb = Q(found.host, "bounds");
+        const hw = hb ? num(hb[2]) : 0, hh = hb ? num(hb[3]) : 0;
+        if (!(hw > 0) || !(hh > 0) || hw > 320 || hh > 120) {
+            if (!gHostErrLogged) {
+                gHostErrLogged = true;
+                say("bad host size " + Math.round(hw) + "x" + Math.round(hh) + " chain=" + found.chain.join(">"));
+            }
+            return result;
+        }
+        gElement = self; gHost = found.host;
+        attachLabel(found.host, self);
     } catch (e) {
         if (!gNativeErrLogged) { gNativeErrLogged = true; say("frame err=" + e); }
     }

@@ -73,9 +73,12 @@ function looksLyric(v) {
     return false;
 }
 function detectLive(info) {
-    const t = info.title || "", a = info.artist || "";
+    const t = info.title || "", a = info.artist || "", al = info.album || "";
     if (looksLyric(a) && !looksLyric(t)) {
         return { line: a, songTitle: t, songArtist: "", pattern: "artist" };
+    }
+    if (looksLyric(al) && !looksLyric(t)) {
+        return { line: al, songTitle: t, songArtist: a || "", pattern: "album" };
     }
     if (looksLyric(t) && a.indexOf("/") >= 0) {
         const i = a.lastIndexOf("/");
@@ -312,25 +315,28 @@ function readNowPlaying() {
             if (mc) say("mc sel title=" + has(mc, "nowPlayingTitle") + " artist=" + has(mc, "nowPlayingArtist") + " album=" + has(mc, "nowPlayingAlbum") + " isPlaying=" + has(mc, "isPlaying") + " app=" + has(mc, "nowPlayingApplication"));
         } catch (e) { say("dict log err=" + e); }
     }
-    let title = null, artist = null, lyrics = null, elapsed = NaN, duration = NaN, rate = NaN, artData = null, bundleKey = null;
+    let title = null, artist = null, album = null, lyrics = null, elapsed = NaN, duration = NaN, rate = NaN, artData = null, bundleKey = null;
+    let mTitle = null, mArtist = null, mAlbum = null, dTitle = null, dArtist = null, dAlbum = null;
     if (meta) {
-        title = S(Q(meta, "title"));
-        if (!artist) artist = S(Q(meta, "trackArtistName")) || S(Q(meta, "albumArtistName"));
+        mTitle = S(Q(meta, "title"));
+        mArtist = S(Q(meta, "trackArtistName")) || S(Q(meta, "albumArtistName"));
+        mAlbum = S(Q(meta, "albumName"));
         duration = num(Q(meta, "duration"));
         rate = num(Q(meta, "playbackRate"));
         elapsed = num(Q(meta, "calculatedPlaybackPosition"));
     }
     if (dict) {
-        if (!title) title = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoTitle", "Title", "title"]);
-        if (!artist) artist = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoArtist", "Artist", "artist"]);
+        dTitle = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoTitle", "Title", "title"]);
+        dArtist = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoArtist", "Artist", "artist"]);
+        dAlbum = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoAlbum", "Album", "album"]);
         if (!lyrics) lyrics = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoLyrics", "Lyrics", "kMRMediaRemoteNowPlayingInfoLyric", "lyric", "lyrics"]);
         if (!isFinite(elapsed)) elapsed = firstNum(dict, ["kMRMediaRemoteNowPlayingInfoElapsedTime", "ElapsedTime"]);
         if (!isFinite(duration)) duration = firstNum(dict, ["kMRMediaRemoteNowPlayingInfoDuration", "Duration"]);
         if (!isFinite(rate)) rate = firstNum(dict, ["kMRMediaRemoteNowPlayingInfoPlaybackRate", "PlaybackRate"]);
         artData = dget(dict, "kMRMediaRemoteNowPlayingInfoArtworkData") || dget(dict, "ArtworkData");
         bundleKey = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoBundleIdentifier", "bundleIdentifier"]);
-        if (!title) { const v = byRe(dict, /title/i); if (v != null) title = S(v); }
-        if (!artist) { const v = byRe(dict, /artist/i); if (v != null) artist = S(v); }
+        if (!dTitle) { const v = byRe(dict, /title/i); if (v != null) dTitle = S(v); }
+        if (!dArtist) { const v = byRe(dict, /artist/i); if (v != null) dArtist = S(v); }
         if (!lyrics) { const v = byRe(dict, /lyric/i); if (v != null) lyrics = S(v); }
         if (!isFinite(elapsed)) { const v = num(byRe(dict, /elapsed/i)); if (isFinite(v)) elapsed = v; }
         if (!isFinite(duration)) { const v = num(byRe(dict, /duration/i)); if (isFinite(v)) duration = v; }
@@ -338,6 +344,16 @@ function readNowPlaying() {
         if (!artData) artData = byRe(dict, /artwork/i);
     }
     if (!bundle && bundleKey) bundle = bundleKey;
+    // the now playing dictionary is what the system UI shows; but if one source has a lyric-looking value, keep it
+    title = dTitle || mTitle || null;
+    if (mTitle && looksLyric(mTitle) && !looksLyric(title)) title = mTitle;
+    artist = dArtist || mArtist || null;
+    if (mArtist && looksLyric(mArtist) && !looksLyric(artist)) artist = mArtist;
+    album = dAlbum || mAlbum || null;
+    if (gFieldsLogged !== (dTitle || "") + "|" + (dArtist || "") + "|" + (mTitle || "") + "|" + (mArtist || "")) {
+        gFieldsLogged = (dTitle || "") + "|" + (dArtist || "") + "|" + (mTitle || "") + "|" + (mArtist || "");
+        say("fields meta(t=" + (mTitle || "-") + " a=" + (mArtist || "-") + " al=" + (mAlbum || "-") + ") dict(t=" + (dTitle || "-") + " a=" + (dArtist || "-") + " al=" + (dAlbum || "-") + ")");
+    }
     if (mc) {
         if (!title && has(mc, "nowPlayingTitle")) title = S(Q(mc, "nowPlayingTitle"));
         if (!artist && has(mc, "nowPlayingArtist")) artist = S(Q(mc, "nowPlayingArtist"));
@@ -349,9 +365,6 @@ function readNowPlaying() {
         return null;
     }
     if (gBundleId !== bundle) gBundleId = bundle;
-    let album = null;
-    if (meta) album = S(Q(meta, "albumName"));
-    if (!album && dict) album = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoAlbum", "Album", "album"]);
     return { title, artist, album, lyrics, elapsed: isFinite(elapsed) ? elapsed : 0, duration: isFinite(duration) ? duration : 0,
              rate: isFinite(rate) ? rate : 1, playing: isPlaying, artData, bundle, time: Date.now() / 1000 };
 }

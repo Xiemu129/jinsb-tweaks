@@ -36,15 +36,15 @@
    "icon": "icons/com.xiemu.homebar-dark.png"
   },
   {
-   "id": "com.yangjiii.island",
+   "id": "com.xiemu.notisland",
    "name": "Notisland",
    "version": "1.0",
    "author": "YangJiiii",
-   "description": "Notifications in the Dynamic Island, drawn with the island's own elements: the picture on the left, the name on the right, and the title and message when it opens large. Tap to open the notification.",
-   "section": "System",
-   "file": "packages/com.yangjiii.island-1.0.json",
-   "sha256": "73dd97b0125d63c11ca6b82195f0b6dd1fe410151ef3269c1a11629459662620",
-   "icon": "icons/com.yangjiii.island.png"
+   "description": "在灵动岛中显示通知：左侧应用图标、右侧应用名，展开时显示标题和内容。点击可打开该通知。",
+   "section": "系统",
+   "file": "packages/com.xiemu.notisland-1.0.json",
+   "sha256": "65dd100be522a95006a2b86b9796c2f9177559ffc4ff05ea6016440c98108254",
+   "icon": "icons/com.xiemu.notisland.png"
   }
  ],
  "icon": "icons/f1z-repo.jpg"

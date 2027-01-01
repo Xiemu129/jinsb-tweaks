@@ -761,11 +761,22 @@ function tick() {
                 if (ol) { rawLyrics = ol; lyricSrc = "online"; }
             }
             lyric = pickLyric(rawLyrics, cur, info.duration);
+            let fromTitle = false, titleSrc = "none";
             if (!lyric) {
                 if (gLiveSong && gLiveSong === (info.title || "") && now - gLiveAt < 3600 && gDispLine) {
                     lyric = gDispLine; lyricSrc = "hold";
                 } else {
                     lyric = info.title || "正在播放";
+                    lyricSrc = "title";
+                    fromTitle = true;
+                }
+            }
+            if (fromTitle && gDispLine && lyric !== gDispLine) {
+                const nt = normText(info.title || "");
+                const prev = normText(gLiveSong || gSongTitle || "");
+                if (prev && nt && (prev === nt || nt.indexOf(prev) >= 0 || prev.indexOf(nt) >= 0)) {
+                    lyric = gDispLine;
+                    lyricSrc = "hold";
                 }
             }
         }

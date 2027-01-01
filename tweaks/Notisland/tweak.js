@@ -327,8 +327,11 @@ function natSwapText(p, t, c) {
 // the trailing side: the name (its colour) when small, the time text in grey when large
 function natTrailFor(m, tell) {
     if (!nat.trail || !nat.trailText) return;
-    const how = natSwapText(nat.trail, m === 3 ? cfg.nowText : nat.trailText, m === 3 ? grey() : (nat.trailC || white()));
-    if (tell) say(`trailing ${m === 3 ? "time" : "name"} (mode ${m}, ${how})`);
+    const t = m === 3 ? cfg.nowText : nat.trailText;
+    const c = m === 3 ? grey() : (nat.trailC || white());
+    if (c) T(nat.trail, "setTextColor:", c);
+    Q(nat.trail, "setText:", t);
+    if (tell) say(`trailing ${m === 3 ? "time" : "name"} (mode ${m}, set)`);
 }
 
 function natAlertOff(why) {

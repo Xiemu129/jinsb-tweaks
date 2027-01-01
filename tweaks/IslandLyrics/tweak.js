@@ -682,6 +682,39 @@ function requestIslandSizeRefresh() {
     after(0.55, applyIslandLayoutRefresh);
 }
 
+function hostStateSig() {
+    const parts = [];
+    try {
+        if (gHost) {
+            const b = Q(gHost, "bounds");
+            const f = Q(gHost, "frame");
+            const tr = Q(gHost, "transform");
+            const al = Q(gHost, "alpha");
+            const w = Q(gHost, "window");
+            const hf = w ? Q(w, "frame") : null;
+            parts.push(b ? Math.round(num(b[2])) + "x" + Math.round(num(b[3])) : "-");
+            parts.push(f ? [f[0], f[1], f[2], f[3]].map(x => Math.round(num(x))).join(",") : "-");
+            parts.push(tr && tr.length >= 6 ? tr.map(x => Math.round(num(x) * 100)).join(",") : "-");
+            parts.push(al == null ? "-" : String(Math.round(num(al) * 100)));
+            if (hf) parts.push([hf[1], hf[3]].map(x => Math.round(num(x))).join(","));
+            const sv = Q(gHost, "superview");
+            parts.push(sv ? className(sv) : "-");
+        }
+    } catch (e) {}
+    for (const name of ["SBSystemApertureContainerView", "_SBSystemApertureMagiciansCurtainView"]) {
+        let arr = null;
+        try { arr = views(name); } catch (e) { continue; }
+        if (!Array.isArray(arr)) continue;
+        for (const v of arr) {
+            try {
+                if (Q(v, "isHidden") === true) continue;
+                const b = Q(v, "bounds");
+                if (b) parts.push(Math.round(num(b[2])) + "x" + Math.round(num(b[3])));
+            } catch (e) {}
+        }
+    }
+    return parts.join("|");
+}
 function tick() {
     try {
         if (!gEnabled || !gJinsbOn) { setLabelVisible(false); return; }
@@ -709,6 +742,14 @@ function tick() {
         }
         if (gWasExpanded) { gWasExpanded = false; gLabelFrameSig = ""; }
         const now = Date.now() / 1000;
+        const hsig = hostStateSig();
+        if (hsig !== gHostSig) {
+            gHostSig = hsig;
+            gStableSince = now;
+            setLabelVisible(false);
+            return;
+        }
+        if (now - gStableSince < 0.5) { setLabelVisible(false); return; }
         const cur = info.elapsed + Math.max(0, now - info.time) * (info.rate || 1);
         const live = detectLive(info);
         let rawLyrics = info.lyrics || null, lyricSrc = rawLyrics ? "np" : "none";
@@ -754,5 +795,5 @@ installNativeHooks();
 applyPrefs();
 onPrefs(applyPrefs);
 onSwitch(function (on) { gJinsbOn = !!on; if (!on) setLabelVisible(false); else { gLineText = null; tick(); } });
-every(0.4, tick);
+every(0.3, tick);
 after(0.5, tick);

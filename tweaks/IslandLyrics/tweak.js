@@ -373,6 +373,26 @@ function className(o) {
         return d == null ? "?" : String(d);
     } catch (e) { return "?"; }
 }
+function apertureCompact() {
+    let found = false, compact = true;
+    for (const name of ["SBSystemApertureContainerView", "_SBSystemApertureMagiciansCurtainView"]) {
+        let arr = null;
+        try { arr = views(name); } catch (e) { continue; }
+        if (!Array.isArray(arr)) continue;
+        for (const v of arr) {
+            try {
+                if (has(v, "isHidden") && Q(v, "isHidden")) continue;
+                const b = Q(v, "bounds");
+                if (!b) continue;
+                const w = num(b[2]), h = num(b[3]);
+                if (!isFinite(w) || !isFinite(h) || w <= 0 || h <= 0) continue;
+                found = true;
+                if (w > 300 || h > 100) compact = false;
+            } catch (e) {}
+        }
+    }
+    return found ? compact : null;
+}
 function findIslandHost(view) {
     const hostCls = K("SAUIElementView");
     let cur = view, depth = 0, chain = [];
@@ -462,6 +482,11 @@ function onFrameInScene(self, orig, view) {
         if (!gEnabled) { setLabelVisible(false); return result; }
         const id = elementId(self);
         if (!isNowPlayingId(id)) return result;
+        if (apertureCompact() === false) {
+            gElement = self;
+            setLabelVisible(false);
+            return result;
+        }
         const mode = layoutModeOf(self);
         if (isFinite(mode) && mode !== 2) {
             gElement = self;
@@ -579,6 +604,8 @@ function tick() {
             return;
         }
         gHideAt = 0;
+        const compact = apertureCompact();
+        if (compact === false) { setLabelVisible(false); return; }
         const now = Date.now() / 1000;
         const cur = info.elapsed + Math.max(0, now - info.time) * (info.rate || 1);
         let rawLyrics = info.lyrics || null, lyricSrc = rawLyrics ? "np" : "none";

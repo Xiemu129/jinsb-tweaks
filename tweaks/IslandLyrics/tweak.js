@@ -766,7 +766,7 @@ function findHostArtworkImage(host) {
     visit(host, 0);
     return best;
 }
-function findHostAccentColor(host) {
+function artworkAccentColor(host) {
     try {
         const img = findHostArtworkImage(host);
         if (!img) return null;
@@ -822,7 +822,92 @@ function applyLyricColor() {
     if (gAccentPref && gAccentColor) col = gAccentColor;
     if (!col) col = Q(K("UIColor"), "whiteColor");
     if (col) Q(gLabel, "setTextColor:", col);
+}function cgColorFromValue(cg) {
+    try {
+        if (!cg) return null;
+        const u = Q(K("UIColor"), "colorWithCGColor:", cg);
+        if (!u) return null;
+        return parseColorDesc(S(Q(u, "description")));
+    } catch (e) { return null; }
 }
+function findHostAccentColor(host) {
+    let best = null, bestPrio = -1, bestScore = 0, bestInfo = "";
+    let hostTint = "";
+    try { const ht = Q(host, "tintColor"); if (ht) hostTint = S(Q(ht, "description")) || ""; } catch (e) {}
+    const consider = function (c, prio, cls) {
+        if (!c) return;
+        const sc = accentColorScore(c);
+        if (!(sc > 0)) return;
+        if (prio > bestPrio || (prio === bestPrio && sc > bestScore)) {
+            best = c; bestPrio = prio; bestScore = sc; bestInfo = cls;
+        }
+    };
+    const visit = function (v, depth) {
+        if (!v || depth > 7) return;
+        try {
+            if (v === gLabel || Q(v, "isHidden") === true) return;
+            const al = Q(v, "alpha");
+            if (al != null && num(al) < 0.05) return;
+            const cls = className(v);
+            try {
+                const img = Q(v, "image");
+                if (img) {
+                    const rm = Q(img, "renderingMode");
+                    const tint = Q(v, "tintColor");
+                    if (rm === 2 && tint) {
+                        const d = S(Q(tint, "description")) || "";
+                        const c = parseColorDesc(d);
+                        if (c && d !== hostTint && accentColorScore(c) > 0) consider(c, 4, cls + ".imgTint");
+                    }
+                }
+            } catch (e) {}
+            try {
+                const tint = Q(v, "tintColor");
+                if (tint) {
+                    const d = S(Q(tint, "description")) || "";
+                    const c = parseColorDesc(d);
+                    if (c && d !== hostTint) {
+                        const sysBlue = c.b > 0.9 && c.r < 0.12 && c.g > 0.35 && c.g < 0.62;
+                        if (!sysBlue && accentColorScore(c) > 0) consider(c, 2, cls + ".tint");
+                    }
+                }
+            } catch (e) {}
+            try {
+                const bg = Q(v, "backgroundColor");
+                if (bg) {
+                    const c = parseColorDesc(S(Q(bg, "description")));
+                    if (c) consider(c, 1, cls + ".bg");
+                }
+            } catch (e) {}
+            try {
+                const layer = Q(v, "layer");
+                if (layer) {
+                    const layers = [layer];
+                    try { for (const sl of list(Q(layer, "sublayers"))) if (sl) layers.push(sl); } catch (e) {}
+                    for (const ly of layers) {
+                        try {
+                            const lbg = Q(ly, "backgroundColor");
+                            if (lbg) { const c = cgColorFromValue(lbg); if (c) consider(c, 1, cls + ".layerBg"); }
+                            const fill = Q(ly, "fillColor");
+                            if (fill) { const c = cgColorFromValue(fill); if (c) consider(c, 5, cls + ".fill"); }
+                            const stroke = Q(ly, "strokeColor");
+                            if (stroke) { const c = cgColorFromValue(stroke); if (c) consider(c, 5, cls + ".stroke"); }
+                            try {
+                                const cols = Q(ly, "colors");
+                                if (Array.isArray(cols)) for (const col of cols) { const c = cgColorFromValue(col); if (c) consider(c, 5, cls + ".grad"); }
+                            } catch (e) {}
+                        } catch (e) {}
+                    }
+                }
+            } catch (e) {}
+            for (const c of list(Q(v, "subviews"))) visit(c, depth + 1);
+        } catch (e) {}
+    };
+    visit(host, 0);
+    if (best) return { c: best, info: bestInfo };
+    return artworkAccentColor(host);
+}
+
 function ensureAccent(info) {
     if (!gAccentPref) {
         if (gAccentColor) { gAccentColor = null; gAccentKey = ""; }

@@ -58,7 +58,7 @@ function app() { return Q(K("UIApplication"), "sharedApplication"); }
 
 // ---------------------------------------------------------------- settings
 const DEF = { nativeBig: true, hold: 4, natTitle: 14, natBody: 13, natIcon: 20, natIconBig: 30,
-              natTitleColor: "", natBodyColor: "", natNameColor: "", nowText: "now", test: false };
+              natTitleColor: "", natBodyColor: "", natNameColor: "", nowText: "现在", test: false };
 const cfg = {};
 function P(k) { const v = pref(k); return v === undefined || v === null ? DEF[k] : v; }
 function num(k, lo, hi) { const v = Number(P(k)); return Math.max(lo, Math.min(hi, isFinite(v) ? v : DEF[k])); }

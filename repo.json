@@ -44,7 +44,7 @@
    "section": "系统",
    "file": "packages/com.xiemu.notisland-1.0.json",
    "sha256": "65dd100be522a95006a2b86b9796c2f9177559ffc4ff05ea6016440c98108254",
-   "icon": "icons/com.xiemu.notisland.png"
+   "icon": "icons/com.xiemu.notisland-dark.png"
   }
  ],
  "icon": "icons/f1z-repo.jpg"

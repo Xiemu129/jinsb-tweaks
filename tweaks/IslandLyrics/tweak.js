@@ -603,7 +603,7 @@ function ensureLabel() {
         Q(l, "setTextAlignment:", 1);
         Q(l, "setNumberOfLines:", 1);
         Q(l, "setAdjustsFontSizeToFitWidth:", true);
-        Q(l, "setMinimumScaleFactor:", 0.55);
+        Q(l, "setMinimumScaleFactor:", 0.25);
         Q(l, "setUserInteractionEnabled:", false);
         Q(l, "setClipsToBounds:", true);
         Q(l, "setHidden:", true);
@@ -677,7 +677,7 @@ function attachLabel(host, el) {
             let ly = Math.round((isFinite(cb) ? cb : 0) + 4);
             if (!(ly > 0)) ly = Math.max(0, h - 20);
             if (ly + lh > h - 2) ly = Math.max(0, h - 2 - lh);
-            const lx = 12, lw = Math.max(40, w - 24);
+            const lx = 6, lw = Math.max(40, w - 12);
             const sig = tag + "|" + Math.round(w) + "|" + Math.round(h) + "|" + ly + "|" + Math.round(cb);
             if (sig !== gLabelFrameSig) {
                 gLabelFrameSig = sig;

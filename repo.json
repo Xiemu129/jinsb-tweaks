@@ -38,12 +38,12 @@
   {
    "id": "com.xiemu.notisland",
    "name": "Notisland",
-   "version": "1.0.3",
+   "version": "1.0.5",
    "author": "F1Z",
    "description": "在灵动岛上显示通知",
    "section": "系统",
-   "file": "packages/com.xiemu.notisland-1.0.3.json",
-   "sha256": "a78f2a2c612f4d893d32fcbd691cf53dc43a44a41ed1b2ed2eee76ea9e55e6e8",
+   "file": "packages/com.xiemu.notisland-1.0.5.json",
+   "sha256": "a2686d807e6496b740df2d5a05b6343af05892fa3e11610d25e0fb68f9c61cc4",
    "icon": "icons/com.xiemu.notisland-dark.png"
   }
  ],

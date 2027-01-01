@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>F1Z’s Repo · JinSB 插件源</title>
+<link rel="icon" href="icons/f1z-repo.jpg">
+<style>
+:root { color-scheme: dark; background:#000; color:#f5f5f7; font:16px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif }
+body { margin:0 auto; max-width:640px; padding:calc(40px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-left),env(safe-area-inset-right)) 40px }
+h1 { font-size:28px; letter-spacing:-.6px; margin:0; line-height:1.25 }
+p { color:#aaaab0; margin:5px 0 0 }
+button { background:transparent; border:0; color:#eee; font:inherit; cursor:pointer; padding:0; border-radius:8px }
+#copy { display:flex; align-items:center; gap:12px; min-height:40px; background:#1c1c1e; padding:0 12px; margin-top:14px; font-size:14px; user-select:text }
+#copy:hover { background:#28282c }
+#copy:active { opacity:.7 }
+#copy svg { color:#bcbcc2 }
+#feedback { font-size:14px; margin-top:6px }
+ul { list-style:none; padding:0; margin:24px 0 0 }
+li { display:flex; align-items:center; gap:14px; padding:16px 0; border-top:1px solid #262628; overflow-wrap:anywhere }
+li img { width:52px; height:52px; flex:none; border-radius:12px }
+h2 { display:inline; font-size:16px; font-weight:650 }
+small { color:#949499; margin-left:8px; font-size:13px }
+li p { margin-top:3px; font-size:15px }
+a { color:#ddd }
+</style>
+</head>
+<body>
+<main>
+<h1>F1Z’s Repo</h1>
+<p>打开 JinSB → 源 → ＋，粘贴下方地址</p>
+<button id="copy" type="button" aria-label="复制插件源地址">
+<span id="url">https://xiemux.com/jinsb-tweaks/</span>
+<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+<rect x="6.5" y="6.5" width="11" height="11.5" rx="2.5"/><path d="M13 4v-.4A2 2 0 0 0 11 1.6H4A2 2 0 0 0 2 3.6V11a2 2 0 0 0 2 2h.3"/>
+</svg>
+</button>
+<div role="status" id="feedback"></div>
+<ul aria-label="插件列表"></ul>
+<p id="error" hidden>插件列表加载失败，<button id="retry">重新加载</button></p>
+<noscript><a href="repo.json">查看插件源文件</a></noscript>
+</main>
+<script>
+const select = s => document.querySelector(s);
+select('#copy').onclick = async () => {
+  const url = select('#url').textContent;
+  try {
+    await navigator.clipboard.writeText(url);
+    select('#feedback').textContent = '已复制源地址';
+  } catch {
+    window.prompt('请手动复制源地址', url);
+  }
+};
+async function loadSource() {
+  select('#error').hidden = true;
+  try {
+    const res = await fetch('repo.json', {cache:'no-cache'});
+    if (!res.ok) throw Error(res.status);
+    const repo = await res.json();
+    const rows = repo.packages.map(pkg => {
+      const row = document.createElement('li');
+      const icon = new Image();
+      icon.alt = '';
+      icon.onerror = () => { icon.onerror = null; icon.src = repo.icon; };
+      icon.src = pkg.icon || repo.icon;
+      const info = document.createElement('div');
+      for (const [tag, value] of [['h2',pkg.name],['small',pkg.version],['p',pkg.description]]) {
+        const node = document.createElement(tag);
+        node.textContent = value;
+        info.append(node);
+      }
+      row.append(icon, info);
+      return row;
+    });
+    select('h1').textContent = repo.name;
+    select('ul').replaceChildren(...rows);
+  } catch {
+    select('#error').hidden = false;
+  }
+}
+select('#retry').onclick = loadSource;
+loadSource();
+</script>
+</body>
+</html>

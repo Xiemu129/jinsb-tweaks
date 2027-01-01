@@ -324,29 +324,14 @@ function natSwapText(p, t, c) {
     Q(p, "setText:", t);
     return "set";
 }
-// the trailing side: the name (its colour) when small, the time text in grey when large.
-// The time is set only after the island's expand animation settles, so it does not slide/bounce.
-function natTrailTimeLater(tell) {
-    const g = nat.gen;
-    after(0.9, function () {
-        if (g !== nat.gen || !nat.trail || natMode() !== 3) return;
-        const c = grey();
-        if (c) T(nat.trail, "setTextColor:", c);
-        Q(nat.trail, "setText:", cfg.nowText);
-        if (tell) say("trailing time shown after open");
-    });
-}
+// the trailing side: the name (its colour) when small, the time text in grey when large
 function natTrailFor(m, tell) {
     if (!nat.trail || !nat.trailText) return;
-    if (m === 3) {
-        Q(nat.trail, "setText:", " ");
-        natTrailTimeLater(tell);
-        return;
-    }
-    const c = nat.trailC || white();
+    const t = m === 3 ? cfg.nowText : nat.trailText;
+    const c = m === 3 ? grey() : (nat.trailC || white());
     if (c) T(nat.trail, "setTextColor:", c);
-    Q(nat.trail, "setText:", nat.trailText);
-    if (tell) say(`trailing name (mode ${m}, set)`);
+    Q(nat.trail, "setText:", t);
+    if (tell) say(`trailing ${m === 3 ? "time" : "name"} (mode ${m}, set)`);
 }
 
 function natAlertOff(why) {
@@ -373,7 +358,13 @@ function natEnd(why) {
 }
 
 // ---------------------------------------------------------------- the picture
-function natIconGet(bid, f) { return Q(K("UIImage"), "_applicationIconImageForBundleIdentifier:format:scale:", bid, f, scale); }
+function natIconGet(bid, f) {
+    const UI = K("UIImage");
+    // iOS 26+: ask for the normal (light) icon variant explicitly; the old 3-argument call follows the dark/clear home-screen style.
+    const light = Q(UI, "_applicationIconImageForBundleIdentifier:format:scale:appearance:style:", bid, f, scale, null, 1);
+    if (light) return light;
+    return Q(UI, "_applicationIconImageForBundleIdentifier:format:scale:", bid, f, scale);
+}
 function natFmtFor(bid, pt) {              // the smallest app icon format at least pt wide, else the largest
     if (fmtW[0] + fmtW[1] + fmtW[2] < 1) {
         for (let f = 0; f <= 2; f++) { const s = Q(natIconGet(bid, f), "size"); if (Array.isArray(s)) fmtW[f] = s[0]; }
@@ -609,7 +600,7 @@ function natPresent(icon, trailT, trailC, primT, secT, hold, own, bid, tag) {
     const lead = natImage(a.av ? (startBig ? avB : avS) : (startBig ? iB : iS)), mini = natImage(iS);
     const tt = trailT || "•", tc = cfg.nameC || trailC || white();
     // opening large: the time text at once (the name, in its colour, would show while it grows)
-    const trail = natText(startBig ? " " : tt, font(cfg.bodySz, true), startBig ? grey() : tc, 1);
+    const trail = natText(startBig ? cfg.nowText : tt, font(cfg.bodySz, true), startBig ? grey() : tc, 1);
     const prim = primT ? natText(primT, font(cfg.titleSz, true), cfg.titleC, 1) : null;
     const sec = primT ? natText(secT || " ", font(cfg.bodySz, false), cfg.bodyC, 2) : null;
     const cp = M(alloc("SBUISystemApertureContentProvider"), "init");

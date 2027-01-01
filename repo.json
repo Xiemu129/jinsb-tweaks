@@ -16,12 +16,12 @@
   {
    "id": "com.xiemu.duobar",
    "name": "DuoBar",
-   "version": "1.1.20",
+   "version": "1.1.21",
    "author": "F1Z",
    "section": "状态栏",
    "description": "在 iPhone 上开启 iPhoneDuo 状态栏",
-   "file": "packages/com.xiemu.duobar-1.1.20.json",
-   "sha256": "2356f0b53283f5e5c57c282204799d96147c1d80d0bec98cc8e720ec80872171",
+   "file": "packages/com.xiemu.duobar-1.1.21.json",
+   "sha256": "43bce7e1df1ea136966ef5e51e334118f8700892c7f2b6ce1ab63421643fe524",
    "icon": "icons/com.xiemu.duobar-dark.png"
   },
   {

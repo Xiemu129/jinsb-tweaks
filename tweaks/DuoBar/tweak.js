@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.20';
+const ring = true, build = 'Ring 1.1.21';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -56,9 +56,19 @@ function boltAlpha(x,y,b) {
   }
   return hits/16;
 }
+// Fit four round-ended columns in the center of the 34 pt ring.
+// The lower row uses the second line's own displayed strength, including zero.
+function cellularBars(dual,cell,second) {
+  const bottom=dual?19.15:20.85;
+  return Array.from({length:4},(_,k)=>({
+    x:(k-1.5)*3.4, top:bottom-(dual?3.65:4.8)-k*1.15, bottom,
+    alpha:k<cell?1:.26, lower:k<second?1:.26
+  }));
+}
 function masks(percent,wifi,cell,showPercent=true,second=-1,charging=false) {
   const bolt=ring && charging && showPercent?chargeLayout(percent):null;
   const dual=ring && second>=0;
+  const bars=ring && wifi<0 && cell>=0 ? cellularBars(dual,cell,second) : null;
   // Geometry in 34 pt coordinates. Leave a curved notch around the digits.
   const gap=bolt?(percent===100?10.1:percent<10?7.2:9.4):percent===100?8.55:percent<10?4.35:7.15;
   // Measure the visible sweep on the centerline, excluding the label notch.
@@ -109,8 +119,15 @@ function masks(percent,wifi,cell,showPercent=true,second=-1,charging=false) {
       }
       if (!ring && percent>0 && progress<=percent/100) fill=outline;
       let fg=(outline-fill)*.26;
-      // Dual SIM uses a flat 4 x 2 grid. Single SIM follows the lower arc.
-      if (y>24 || !ring) for (let k=0;k<4;k++) {
+      if (bars) {
+        if (y>11 && y<23 && Math.abs(dx)<7) for (const bar of bars) {
+          const px=dx-bar.x;
+          const py=y-Math.max(bar.top+1,Math.min(bar.bottom-1,y));
+          fg=Math.max(fg,dot(px,py,1)*bar.alpha);
+          if (dual) fg=Math.max(fg,dot(px,y-21.15,.95)*bar.lower);
+        }
+      } else if (y>24 || !ring) for (let k=0;k<4;k++) {
+        // Wi-Fi keeps single-SIM arc dots or the original dual-SIM grid.
         const offset=(k-1.5)*(dual?3.88:ring?5.35:5);
         const edge=k===0 || k===3;
         const cy=ring ? (edge?30:31.8) : 19.8;
@@ -653,9 +670,10 @@ function update(item) {
       }
     }
     label.setHidden_(!showPercent);
-    // Center between the battery readout and the upper signal row.
-    const badgeY=(showPercent?17.5:16)-(second>=0?1:0);
-    network.setCenter_(ring?[width/2,badgeY]:[showPercent?46:31,10]);
+    // Place the native badge in the lower opening, keeping its suffix aligned.
+    // A missing SIM retains the centered dash.
+    const badgeY=wifi<0 && cell>=0 ? 28 : (showPercent?17.5:16)-(second>=0?1:0);
+    if (radio) network.setCenter_(ring?[width/2,badgeY]:[showPercent?46:31,10]);
     switchGlyph(item,radio,cachedImages[2]);
     item.key=key;
   }

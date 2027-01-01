@@ -587,6 +587,114 @@ function findIslandHost(view) {
     return { host: null, chain: chain };
 }
 
+function parseColorDesc(desc) {
+    const t = String(desc || "");
+    const nums = t.match(/-?(?:\d+\.?\d*|\.\d+)/g);
+    if (!nums || nums.length < 3) return null;
+    const v = nums.map(Number);
+    let r = v[0], g = v[1], b = v[2];
+    if (Math.max(r, g, b) > 1.5) { r /= 255; g /= 255; b /= 255; }
+    if (!isFinite(r) || !isFinite(g) || !isFinite(b)) return null;
+    return { r: Math.max(0, Math.min(1, r)), g: Math.max(0, Math.min(1, g)), b: Math.max(0, Math.min(1, b)) };
+}
+function accentColorScore(c) {
+    if (!c) return 0;
+    const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b);
+    if (mx < 0.12) return 0;
+    if (mn > 0.85) return 0;
+    const sat = mx - mn;
+    if (sat < 0.10) return 0;
+    return sat * 1.6 + 0.35;
+}
+function findHostAccentColor(host) {
+    let best = null, bestScore = 0;
+    const visit = function (v, depth) {
+        if (!v || depth > 7) return;
+        try {
+            if (v === gLabel) return;
+            const hidden = Q(v, "isHidden");
+            if (hidden === true) return;
+            const al = Q(v, "alpha");
+            if (al != null && num(al) < 0.05) return;
+            const cands = [];
+            try {
+                const bg = Q(v, "backgroundColor");
+                if (bg) { const c = parseColorDesc(S(Q(bg, "description"))); if (c) cands.push(c); }
+            } catch (e) {}
+            try {
+                const layer = Q(v, "layer");
+                if (layer) {
+                    const layers = [layer];
+                    try { for (const sl of list(Q(layer, "sublayers"))) if (sl) layers.push(sl); } catch (e) {}
+                    for (const ly of layers) {
+                        try {
+                            const lbg = Q(ly, "backgroundColor");
+                            if (lbg) {
+                                const u = Q(K("UIColor"), "colorWithCGColor:", lbg);
+                                if (u) { const c = parseColorDesc(S(Q(u, "description"))); if (c) cands.push(c); }
+                            }
+                        } catch (e) {}
+                    }
+                }
+            } catch (e) {}
+            try {
+                const tint = Q(v, "tintColor");
+                if (tint) {
+                    const c = parseColorDesc(S(Q(tint, "description")));
+                    if (c && !(c.b > 0.9 && c.r < 0.12 && c.g > 0.35 && c.g < 0.62)) cands.push(c);
+                }
+            } catch (e) {}
+            for (const c of cands) {
+                const sc = accentColorScore(c);
+                if (sc > bestScore) { bestScore = sc; best = c; }
+            }
+            const subs = list(Q(v, "subviews"));
+            for (const c of subs) visit(c, depth + 1);
+        } catch (e) {}
+    };
+    visit(host, 0);
+    return best;
+}
+function normalizeAccent(c) {
+    let r = c.r, g = c.g, b = c.b;
+    const mx = Math.max(r, g, b);
+    if (mx > 0.001 && mx < 0.6) { const k = 0.72 / mx; r = Math.min(1, r * k); g = Math.min(1, g * k); b = Math.min(1, b * k); }
+    return { r: r, g: g, b: b };
+}
+function applyLyricColor() {
+    if (!gLabel) return;
+    let col = null;
+    if (gAccentPref && gAccentColor) col = gAccentColor;
+    if (!col) col = Q(K("UIColor"), "whiteColor");
+    if (col) Q(gLabel, "setTextColor:", col);
+}
+function ensureAccent(info) {
+    if (!gAccentPref) {
+        if (gAccentColor) { gAccentColor = null; gAccentKey = ""; }
+        return;
+    }
+    if (!gHost) return;
+    const key = (gSongTitle || "") + "|" + (info.album || "") + "|" + (info.bundle || "");
+    if (key === gAccentKey && gAccentColor) return;
+    const now = Date.now() / 1000;
+    if (key !== gAccentKey) { gAccentKey = key; gAccentColor = null; gAccentTries = 0; gAccentAt = 0; }
+    if (gAccentTries >= 25) return;
+    if (now - gAccentAt < 0.4) return;
+    gAccentAt = now; gAccentTries++;
+    const best = findHostAccentColor(gHost);
+    if (best) {
+        const c = normalizeAccent(best);
+        const u = Q(K("UIColor"), "colorWithRed:green:blue:alpha:", c.r, c.g, c.b, 1);
+        if (u) {
+            gAccentColor = u;
+            gAccentHex = [c.r, c.g, c.b].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
+            say("accent #" + gAccentHex + " song=" + (gSongTitle || "").slice(0, 20));
+            applyLyricColor();
+        }
+    } else if (gAccentTries === 25) {
+        say("accent none song=" + (gSongTitle || "").slice(0, 20));
+    }
+}
 function ensureLabel() {
     if (gLabel) return gLabel;
     try {
@@ -921,6 +1029,8 @@ function tick() {
         }
         gDispLine = lyric;
         if (gLabel) applyLabelText();
+        ensureAccent(info);
+        applyLyricColor();
 
         // presentation gating: hide only when the island is actually expanded, never on small touch jitter
         let allow = true;
@@ -947,7 +1057,10 @@ function tick() {
 function applyPrefs() {
     gEnabled = P("enabled") === undefined ? true : !!P("enabled");
     gOnline = true;
+    gAccentPref = P("accentColor") === undefined ? true : !!P("accentColor");
+    if (!gAccentPref) { gAccentColor = null; gAccentKey = ""; }
     if (!gEnabled) setLabelVisible(false);
+    applyLyricColor();
     requestIslandSizeRefresh();
 }
 

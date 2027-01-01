@@ -1,20 +1,20 @@
 {
-  "id": "com.yangjiii.island",
+  "id": "com.xiemu.notisland",
   "name": "Notisland",
   "version": "1.0",
   "author": "YangJiiii",
-  "section": "System",
-  "description": "Notifications in the Dynamic Island, drawn with the island's own elements: the picture on the left, the name on the right, and the title and message when it opens large. Tap to open the notification.",
+  "section": "系统",
+  "description": "在灵动岛中显示通知：左侧应用图标、右侧应用名，展开时显示标题和内容。点击可打开该通知。",
   "prefs": [
     {
       "key": "nativeBig",
-      "title": "Open large",
+      "title": "展开显示大通知",
       "kind": "switch",
       "default": true
     },
     {
       "key": "hold",
-      "title": "Show for (seconds)",
+      "title": "显示时长（秒）",
       "kind": "slider",
       "default": 4,
       "min": 2,
@@ -23,7 +23,7 @@
     },
     {
       "key": "natTitle",
-      "title": "Title size",
+      "title": "标题字号",
       "kind": "slider",
       "default": 14,
       "min": 12,
@@ -32,7 +32,7 @@
     },
     {
       "key": "natBody",
-      "title": "Message size",
+      "title": "正文字号",
       "kind": "slider",
       "default": 13,
       "min": 11,
@@ -41,7 +41,7 @@
     },
     {
       "key": "natIcon",
-      "title": "Small icon",
+      "title": "小图标大小",
       "kind": "slider",
       "default": 20,
       "min": 16,
@@ -50,7 +50,7 @@
     },
     {
       "key": "natIconBig",
-      "title": "Large icon",
+      "title": "大图标大小",
       "kind": "slider",
       "default": 30,
       "min": 24,
@@ -59,35 +59,35 @@
     },
     {
       "key": "natTitleColor",
-      "title": "Title color (#RRGGBB)",
+      "title": "标题颜色（#RRGGBB）",
       "kind": "text",
       "default": ""
     },
     {
       "key": "natBodyColor",
-      "title": "Message color (#RRGGBB)",
+      "title": "正文颜色（#RRGGBB）",
       "kind": "text",
       "default": ""
     },
     {
       "key": "natNameColor",
-      "title": "Name color, right side (#RRGGBB)",
+      "title": "右侧名称颜色（#RRGGBB）",
       "kind": "text",
       "default": ""
     },
     {
       "kind": "note",
-      "title": "Leave a color empty for the default: white title, faded white message, name in the app icon's color. Alpha works too: #RRGGBBAA."
+      "title": "颜色留空则使用默认值：白色标题、半透明白色正文、应用图标颜色的名称。也支持透明度：#RRGGBBAA。"
     },
     {
       "key": "nowText",
-      "title": "Right side text when large",
+      "title": "展开时右侧文字",
       "kind": "text",
       "default": "now"
     },
     {
       "key": "test",
-      "title": "Test (switch on to see a sample)",
+      "title": "测试（打开查看示例）",
       "kind": "switch",
       "default": false
     }

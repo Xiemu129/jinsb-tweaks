@@ -607,19 +607,52 @@ function accentColorScore(c) {
     return sat * 1.6 + 0.35;
 }
 function findHostAccentColor(host) {
-    let best = null, bestScore = 0;
+    let best = null, bestPrio = -1, bestScore = 0, bestInfo = "";
+    const consider = function (c, prio, cls) {
+        if (!c) return;
+        const sc = accentColorScore(c);
+        if (!(sc > 0)) return;
+        if (prio > bestPrio || (prio === bestPrio && sc > bestScore)) {
+            best = c; bestPrio = prio; bestScore = sc;
+            bestInfo = cls;
+        }
+    };
     const visit = function (v, depth) {
         if (!v || depth > 7) return;
         try {
             if (v === gLabel) return;
-            const hidden = Q(v, "isHidden");
-            if (hidden === true) return;
+            if (Q(v, "isHidden") === true) return;
             const al = Q(v, "alpha");
             if (al != null && num(al) < 0.05) return;
-            const cands = [];
+            const cls = className(v);
+            // 1) template images (the native waveform) carry the artwork accent in their tintColor
+            try {
+                const img = Q(v, "image");
+                if (img) {
+                    const rm = Q(img, "renderingMode");
+                    const tint = Q(v, "tintColor");
+                    if (tint) {
+                        const c = parseColorDesc(S(Q(tint, "description")));
+                        if (c && accentColorScore(c) > 0) consider(c, 3, cls + ".tint");
+                    }
+                }
+            } catch (e) {}
+            try {
+                const tint = Q(v, "tintColor");
+                if (tint) {
+                    const c = parseColorDesc(S(Q(tint, "description")));
+                    if (c && accentColorScore(c) > 0) {
+                        const sysBlue = c.b > 0.9 && c.r < 0.12 && c.g > 0.35 && c.g < 0.62;
+                        if (!sysBlue) consider(c, 1, cls + ".tint");
+                    }
+                }
+            } catch (e) {}
             try {
                 const bg = Q(v, "backgroundColor");
-                if (bg) { const c = parseColorDesc(S(Q(bg, "description"))); if (c) cands.push(c); }
+                if (bg) {
+                    const c = parseColorDesc(S(Q(bg, "description")));
+                    if (c) consider(c, 2, cls + ".bg");
+                }
             } catch (e) {}
             try {
                 const layer = Q(v, "layer");
@@ -631,29 +664,20 @@ function findHostAccentColor(host) {
                             const lbg = Q(ly, "backgroundColor");
                             if (lbg) {
                                 const u = Q(K("UIColor"), "colorWithCGColor:", lbg);
-                                if (u) { const c = parseColorDesc(S(Q(u, "description"))); if (c) cands.push(c); }
+                                if (u) {
+                                    const c = parseColorDesc(S(Q(u, "description")));
+                                    if (c) consider(c, 2, cls + ".layerBg");
+                                }
                             }
                         } catch (e) {}
                     }
                 }
             } catch (e) {}
-            try {
-                const tint = Q(v, "tintColor");
-                if (tint) {
-                    const c = parseColorDesc(S(Q(tint, "description")));
-                    if (c && !(c.b > 0.9 && c.r < 0.12 && c.g > 0.35 && c.g < 0.62)) cands.push(c);
-                }
-            } catch (e) {}
-            for (const c of cands) {
-                const sc = accentColorScore(c);
-                if (sc > bestScore) { bestScore = sc; best = c; }
-            }
-            const subs = list(Q(v, "subviews"));
-            for (const c of subs) visit(c, depth + 1);
+            for (const c of list(Q(v, "subviews"))) visit(c, depth + 1);
         } catch (e) {}
     };
     visit(host, 0);
-    return best;
+    return best ? { c: best, info: bestInfo } : null;
 }
 function normalizeAccent(c) {
     let r = c.r, g = c.g, b = c.b;
@@ -681,14 +705,14 @@ function ensureAccent(info) {
     if (gAccentTries >= 25) return;
     if (now - gAccentAt < 0.4) return;
     gAccentAt = now; gAccentTries++;
-    const best = findHostAccentColor(gHost);
-    if (best) {
-        const c = normalizeAccent(best);
+    const found = findHostAccentColor(gHost);
+    if (found && found.c) {
+        const c = normalizeAccent(found.c);
         const u = Q(K("UIColor"), "colorWithRed:green:blue:alpha:", c.r, c.g, c.b, 1);
         if (u) {
             gAccentColor = u;
             gAccentHex = [c.r, c.g, c.b].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
-            say("accent #" + gAccentHex + " song=" + (gSongTitle || "").slice(0, 20));
+            say("accent #" + gAccentHex + " src=" + found.info + " song=" + (gSongTitle || "").slice(0, 20));
             applyLyricColor();
         }
     } else if (gAccentTries === 25) {

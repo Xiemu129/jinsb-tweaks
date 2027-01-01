@@ -38,12 +38,12 @@
   {
    "id": "com.xiemu.notisland",
    "name": "Notisland",
-   "version": "1.0.4",
+   "version": "1.0.3",
    "author": "F1Z",
    "description": "在灵动岛中显示通知：左侧应用图标、右侧应用名，展开时显示标题和内容。点击可打开该通知。",
    "section": "系统",
-   "file": "packages/com.xiemu.notisland-1.0.4.json",
-   "sha256": "0da789deaa2616b6466bdf7bd5f62a3217485b786ae535654e6d52b990ae6f85",
+   "file": "packages/com.xiemu.notisland-1.0.3.json",
+   "sha256": "a78f2a2c612f4d893d32fcbd691cf53dc43a44a41ed1b2ed2eee76ea9e55e6e8",
    "icon": "icons/com.xiemu.notisland-dark.png"
   }
  ],

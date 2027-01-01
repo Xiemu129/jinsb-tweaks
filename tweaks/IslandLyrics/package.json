@@ -1,38 +1,38 @@
 {
-  "id": "com.xiemu.islandlyrics",
-  "name": "灵动岛歌词",
-  "version": "0.1.1",
-  "author": "F1Z",
-  "section": "灵动岛",
-  "description": "在灵动岛显示当前播放歌曲的专辑封面、当前歌词和波形图标。",
-  "prefs": [
-    {
-      "key": "enabled",
-      "title": "启用灵动岛歌词",
-      "kind": "switch",
-      "default": true
-    },
-    {
-      "key": "extraHeight",
-      "title": "灵动岛额外高度（pt）",
-      "kind": "slider",
-      "min": 0,
-      "max": 60,
-      "step": 2,
-      "default": 20
-    },
-    {
-      "key": "extraWidth",
-      "title": "灵动岛额外宽度（pt）",
-      "kind": "slider",
-      "min": 0,
-      "max": 80,
-      "step": 2,
-      "default": 0
-    },
-    {
-      "kind": "note",
-      "title": "歌词来自系统“正在播放”的上报；如果音乐 App 没有提供歌词，会显示歌名。修改大小实时生效。"
-    }
-  ]
+ "id": "com.xiemu.islandlyrics",
+ "name": "灵动岛歌词",
+ "version": "0.2.0",
+ "author": "F1Z",
+ "section": "灵动岛",
+ "description": "在灵动岛显示当前播放歌曲的专辑封面、当前歌词和波形图标。",
+ "prefs": [
+  {
+   "key": "enabled",
+   "title": "启用灵动岛歌词",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "extraHeight",
+   "title": "灵动岛额外高度（pt）",
+   "kind": "slider",
+   "min": 0,
+   "max": 60,
+   "step": 2,
+   "default": 20
+  },
+  {
+   "key": "extraWidth",
+   "title": "灵动岛额外宽度（pt）",
+   "kind": "slider",
+   "min": 0,
+   "max": 80,
+   "step": 2,
+   "default": 0
+  },
+  {
+   "kind": "note",
+   "title": "歌词来自系统“正在播放”的上报；如果音乐 App 没有提供歌词，会显示歌名。修改大小实时生效。"
+  }
+ ]
 }

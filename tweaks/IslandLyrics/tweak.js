@@ -227,71 +227,105 @@ function show(visible) {
     if (!!h === !visible) Q(gWin, "setHidden:", !visible);
 }
 
-// read the now playing dictionary from SBMediaController (or MPNowPlayingInfoCenter fallback)
+// read now playing from MediaRemote's MRNowPlayingRequest (iOS 26/27), falling back to SBMediaController
 function readNowPlaying() {
-    let dict = null, mc = null, playing = null, bundle = null;
+    let dict = null, mc = null, playing = null, bundle = null, item = null, meta = null, src = "none";
+    try {
+        const R = K("MRNowPlayingRequest");
+        if (R) {
+            item = Q(R, "localNowPlayingItem");
+            if (item) {
+                dict = Q(item, "nowPlayingInfo");
+                meta = Q(item, "metadata");
+                src = "mr";
+            }
+            const lp = Q(R, "localIsPlaying");
+            if (lp === true || lp === false) playing = lp;
+            const path = Q(R, "localNowPlayingPlayerPath");
+            const client = path ? Q(path, "client") : null;
+            if (client) bundle = S(Q(client, "bundleIdentifier"));
+        }
+    } catch (e) { say("mr err=" + e); }
     try {
         mc = mediaController();
         if (mc) {
-            dict = Q(mc, "nowPlayingInfo");
-            if (!dict) dict = Q(mc, "_nowPlayingInfo");
-            if (!dict) dict = Q(mc, "valueForKey:", "nowPlayingInfo");
-            playing = Q(mc, "isPlaying");
+            if (!dict) dict = Q(mc, "nowPlayingInfo") || Q(mc, "_nowPlayingInfo") || Q(mc, "valueForKey:", "nowPlayingInfo");
+            if (playing === null) playing = Q(mc, "isPlaying");
             const app = Q(mc, "nowPlayingApplication");
-            if (app) bundle = S(Q(app, "bundleIdentifier"));
+            if (app && !bundle) bundle = S(Q(app, "bundleIdentifier"));
         }
     } catch (e) { say("media err=" + e); }
     if (!dict) {
         try {
             const pc = M(Q(K("MPNowPlayingInfoCenter"), "defaultCenter"), "nowPlayingInfo");
-            if (pc) dict = pc;
+            if (pc) { dict = pc; if (src === "none") src = "mp"; }
         } catch (e) {}
     }
     if (!gMediaLogged) {
         gMediaLogged = true;
-        say("media class=" + (K("SBMediaController") ? "yes" : "no") + " controller=" + (mc ? "yes" : "no") + " info=" + (dict ? "yes" : "no"));
+        say("media class=" + (K("SBMediaController") ? "yes" : "no") + " mrreq=" + (K("MRNowPlayingRequest") ? "yes" : "no") +
+            " item=" + (item ? "yes" : "no") + " meta=" + (meta ? "yes" : "no") + " info=" + (dict ? "yes" : "no") + " src=" + src +
+            " bundle=" + (bundle || "-") + " playing=" + playing);
     }
-    if (!dict) {
+    if (!dict && !meta) {
         const t0 = Date.now() / 1000;
         if (t0 - gNoDictAt > 5) { gNoDictAt = t0; say("no dict"); }
         return null;
     }
     let sig0 = "";
-    try { sig0 = keysOf(dict).join(","); } catch (e) {}
+    try { sig0 = (meta ? "meta," : "") + (dict ? keysOf(dict).join(",") : ""); } catch (e) {}
     if (!gKeysLogged || sig0 !== gKeysSig) {
         gKeysLogged = true;
         gKeysSig = sig0;
         try {
-            const ks = keysOf(dict);
-            say("dict keys(" + ks.length + ")=" + ks.join(","));
-            const parts = [];
-            for (const k of ks.slice(0, 25)) {
-                const v = dget(dict, k);
-                let t = typeof v, pv = "";
-                if (typeof v === "string") pv = "=" + v.slice(0, 40);
-                else if (typeof v === "number") pv = "=" + v;
-                else if (v && typeof v === "object") pv = ":" + (S(Q(v, "class")) || "obj");
-                parts.push(k + "(" + t + pv + ")");
+            if (dict) {
+                const ks = keysOf(dict);
+                say("dict keys(" + ks.length + ")=" + ks.join(","));
+                const parts = [];
+                for (const k of ks.slice(0, 30)) {
+                    const v = dget(dict, k);
+                    let t = typeof v, pv = "";
+                    if (typeof v === "string") pv = "=" + v.slice(0, 40);
+                    else if (typeof v === "number") pv = "=" + v;
+                    else if (v && typeof v === "object") pv = ":" + (S(Q(v, "class")) || "obj");
+                    parts.push(k + "(" + t + pv + ")");
+                }
+                say("dict " + parts.join(" | "));
             }
-            say("dict " + parts.join(" | "));
+            if (meta) {
+                say("meta title=" + (S(Q(meta, "title")) || "-") + " artist=" + (S(Q(meta, "trackArtistName")) || "-") +
+                    " album=" + (S(Q(meta, "albumName")) || "-") + " dur=" + num(Q(meta, "duration")) +
+                    " rate=" + num(Q(meta, "playbackRate")) + " pos=" + num(Q(meta, "calculatedPlaybackPosition")) +
+                    " lyricsAvailable=" + Q(meta, "lyricsAvailable") + " lyricsURL=" + (S(Q(meta, "lyricsURL")) || "-"));
+            }
             if (mc) say("mc sel title=" + has(mc, "nowPlayingTitle") + " artist=" + has(mc, "nowPlayingArtist") + " album=" + has(mc, "nowPlayingAlbum") + " isPlaying=" + has(mc, "isPlaying") + " app=" + has(mc, "nowPlayingApplication"));
         } catch (e) { say("dict log err=" + e); }
     }
-    let title = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoTitle", "Title", "title"]);
-    let artist = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoArtist", "Artist", "artist"]);
-    let lyrics = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoLyrics", "Lyrics", "kMRMediaRemoteNowPlayingInfoLyric", "lyric", "lyrics"]);
-    let elapsed = firstNum(dict, ["kMRMediaRemoteNowPlayingInfoElapsedTime", "ElapsedTime"]);
-    let duration = firstNum(dict, ["kMRMediaRemoteNowPlayingInfoDuration", "Duration"]);
-    let rate = firstNum(dict, ["kMRMediaRemoteNowPlayingInfoPlaybackRate", "PlaybackRate"]);
-    let artData = dget(dict, "kMRMediaRemoteNowPlayingInfoArtworkData") || dget(dict, "ArtworkData");
-    let bundleKey = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoBundleIdentifier", "bundleIdentifier"]);
-    if (!title) { const v = byRe(dict, /title/i); if (v != null) title = S(v); }
-    if (!artist) { const v = byRe(dict, /artist/i); if (v != null) artist = S(v); }
-    if (!lyrics) { const v = byRe(dict, /lyric/i); if (v != null) lyrics = S(v); }
-    if (!isFinite(elapsed)) { const v = num(byRe(dict, /elapsed/i)); if (isFinite(v)) elapsed = v; }
-    if (!isFinite(duration)) { const v = num(byRe(dict, /duration/i)); if (isFinite(v)) duration = v; }
-    if (!isFinite(rate)) { const v = num(byRe(dict, /playbackrate|^rate$/i)); if (isFinite(v)) rate = v; }
-    if (!artData) artData = byRe(dict, /artwork/i);
+    let title = null, artist = null, lyrics = null, elapsed = NaN, duration = NaN, rate = NaN, artData = null, bundleKey = null;
+    if (meta) {
+        title = S(Q(meta, "title"));
+        if (!artist) artist = S(Q(meta, "trackArtistName")) || S(Q(meta, "albumArtistName"));
+        duration = num(Q(meta, "duration"));
+        rate = num(Q(meta, "playbackRate"));
+        elapsed = num(Q(meta, "calculatedPlaybackPosition"));
+    }
+    if (dict) {
+        if (!title) title = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoTitle", "Title", "title"]);
+        if (!artist) artist = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoArtist", "Artist", "artist"]);
+        if (!lyrics) lyrics = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoLyrics", "Lyrics", "kMRMediaRemoteNowPlayingInfoLyric", "lyric", "lyrics"]);
+        if (!isFinite(elapsed)) elapsed = firstNum(dict, ["kMRMediaRemoteNowPlayingInfoElapsedTime", "ElapsedTime"]);
+        if (!isFinite(duration)) duration = firstNum(dict, ["kMRMediaRemoteNowPlayingInfoDuration", "Duration"]);
+        if (!isFinite(rate)) rate = firstNum(dict, ["kMRMediaRemoteNowPlayingInfoPlaybackRate", "PlaybackRate"]);
+        artData = dget(dict, "kMRMediaRemoteNowPlayingInfoArtworkData") || dget(dict, "ArtworkData");
+        bundleKey = firstStr(dict, ["kMRMediaRemoteNowPlayingInfoBundleIdentifier", "bundleIdentifier"]);
+        if (!title) { const v = byRe(dict, /title/i); if (v != null) title = S(v); }
+        if (!artist) { const v = byRe(dict, /artist/i); if (v != null) artist = S(v); }
+        if (!lyrics) { const v = byRe(dict, /lyric/i); if (v != null) lyrics = S(v); }
+        if (!isFinite(elapsed)) { const v = num(byRe(dict, /elapsed/i)); if (isFinite(v)) elapsed = v; }
+        if (!isFinite(duration)) { const v = num(byRe(dict, /duration/i)); if (isFinite(v)) duration = v; }
+        if (!isFinite(rate)) { const v = num(byRe(dict, /playbackrate|^rate$/i)); if (isFinite(v)) rate = v; }
+        if (!artData) artData = byRe(dict, /artwork/i);
+    }
     if (!bundle && bundleKey) bundle = bundleKey;
     if (mc) {
         if (!title && has(mc, "nowPlayingTitle")) title = S(Q(mc, "nowPlayingTitle"));
@@ -300,7 +334,7 @@ function readNowPlaying() {
     let isPlaying = playing === true ? true : (playing === false ? false : (isFinite(rate) ? rate > 0.01 : true));
     if (!title && !lyrics && !artData) {
         const t1 = Date.now() / 1000;
-        if (t1 - gEmptyAt > 5) { gEmptyAt = t1; say("empty info keys=" + keysOf(dict).join(",")); }
+        if (t1 - gEmptyAt > 5) { gEmptyAt = t1; say("empty info keys=" + (dict ? keysOf(dict).join(",") : "-")); }
         return null;
     }
     if (gBundleId !== bundle) { gBundleId = bundle; gLastArtKey = null; }

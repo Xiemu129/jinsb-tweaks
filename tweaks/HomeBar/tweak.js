@@ -1,4 +1,4 @@
-// HomeBar 1.1.6 · adapted from nexium HomeBar 1.1.1
+// HomeBar 1.1.7 · adapted from nexium HomeBar 1.1.1
 // Endpoints of the original six palettes.
 const GRADIENTS = {
   sunset: ["#FF5F6D", "#FFC371"], ocean: ["#2193B0", "#6DD5ED"],
@@ -129,16 +129,95 @@ function controller(name) {
   if (instance || !type) controllers.set(name, instance);
   return instance;
 }
+// A quick switch or Type to Siri may keep the original layout selected.
+// Follow the active scene and the visible card, not the keyboard.
+const tracking = { id: null, scene: null, card: null, attempted: false };
+function appID(app) {
+  return read(app, "bundleIdentifier") || read(app, "displayIdentifier");
+}
+function assistant(id) {
+  return !!id && /^com\.apple\.(?:SiriViewService|Siri|AssistantViewService)(?:\.|$)/i.test(id);
+}
+function track(id, scene) {
+  if (tracking.id !== id) {
+    tracking.id = id;
+    tracking.card = null;
+    tracking.attempted = false;
+    native = null;
+    nextScan = 0;
+  }
+  tracking.scene = scene;
+}
+
+// Defer this window walk until after first paint. Never walk per animation tick.
+function findCard() {
+  if (tracking.attempted) return;
+  tracking.attempted = true;
+  if (!cls("SBFluidSwitcherItemContainer")) return;
+  const id = tracking.id;
+  after(0.04, () => {
+    if (!B.active || tracking.id !== id || tracking.card) return;
+    for (const view of views("SBFluidSwitcherItemContainer") || []) {
+      const layout = read(view, "appLayout");
+      const center = read(layout, "centerItem");
+      const items = center ? [center] : read(layout, "allItems");
+      const list = Array.isArray(items) ? items : read(items, "allObjects");
+      if (!list || !list.some(item => appID(item) === id)) continue;
+      const win = read(view, "window");
+      if (!win || read(win, "isHidden") || read(view, "isHidden")) continue;
+      const layer = read(view, "layer"), host = read(win, "layer");
+      if (layer && host) { tracking.card = { view, layer, host }; break; }
+    }
+  });
+}
+function moving() {
+  const settings = read(tracking.scene, "settings");
+  const foreground = read(settings, "isForeground");
+  if (read(settings, "deactivationReasons") || (foreground != null && !foreground)) return true;
+  const card = tracking.card;
+  if (!card) return false;
+  if (!read(card.view, "window") || read(card.view, "isHidden")) {
+    tracking.card = null;
+    tracking.attempted = false;
+    return false;
+  }
+  // Model frames have already snapped to their destinations during the spring.
+  // Compare the rendered card with its own window, using presentation layers.
+  const layer = read(card.layer, "presentationLayer");
+  const host = read(card.host, "presentationLayer");
+  const bounds = read(layer, "bounds"), screen = read(host, "bounds");
+  if (!bounds || !screen || !screen[2] || !screen[3]) return false;
+  const rect = read(layer, "convertRect:toLayer:", bounds, host);
+  if (!rect || !rect.every(Number.isFinite)) return false;
+  const full = rect.every((n, i) => Math.abs(n - screen[i]) <= 0.5);
+  if (full) {
+    card.fullscreen = true;
+    card.offsetSince = 0;
+    return false;
+  }
+  // A card can be recycled or turned into a floating window.
+  if (!card.fullscreen) return false;
+  if (!card.offsetSince) card.offsetSince = Date.now();
+  if (Date.now() - card.offsetSince < 1800) return true;
+  card.fullscreen = false;
+  return false;
+}
+
 function inApp() {
   const sb = cls("UIApplication").call("sharedApplication");
   if (!sb || read(sb, "isShowingHomescreen") || read(sb, "isLocked") ||
-      read(controller("SBLockScreenManager"), "isUILocked")) return false;
+      read(controller("SBLockScreenManager"), "isUILocked")) {
+    track(null, null);
+    return false;
+  }
 
   // A foreground app can remain selected underneath a system presentation.
   const cover = controller("SBCoverSheetPresentationManager");
   if (read(cover, "isPresented") || read(cover, "isTransitioning") ||
       read(controller("SBNotificationCenterController"), "isVisible")) return false;
-  if (read(controller("SBAssistantController"), "isAssistantVisible") ||
+  const siri = controller("SBAssistantController");
+  if (read(siri, "isAssistantVisible") || read(siri, "isAssistantUIVisible") ||
+      read(siri, "isAssistantActive") ||
       read(controller("SBSpotlightController"), "isVisible")) return false;
   const cc = controller("SBControlCenterController");
   if (read(cc, "isVisible") || read(cc, "isPresented") || read(cc, "isTransitioning")) return false;
@@ -148,16 +227,25 @@ function inApp() {
   // Prefer the current layout on iOS 27, where the older accessor is deprecated.
   const sw = read(cls("SBMainSwitcherControllerCoordinator"), "_shim_activeSwitcherController") ||
              read(main, "_activeDisplaySwitcherController");
-  let app;
+  // A general transition flag also covers launching from the home screen.
+  if (read(sw, "isPerformingAppToAppTransition") ||
+      read(main, "isPerformingAppToAppTransition")) return false;
+  let app, scene;
   if (responds(sw, "layoutStatePrimaryElement")) {
     const element = read(sw, "layoutStatePrimaryElement");
     const entity = read(element, "workspaceEntity");
-    app = read(read(entity, "applicationSceneEntity"), "application");
+    const owner = read(entity, "applicationSceneEntity");
+    app = read(owner, "application");
+    scene = read(owner, "scene") || read(read(owner, "sceneHandle"), "scene");
+    // Type to Siri is a system presentation over the current app.
+    if (assistant(appID(read(sb, "_accessibilityFrontMostApplication")))) return false;
   } else {
     app = read(sb, "_accessibilityFrontMostApplication");
   }
-  const id = read(app, "bundleIdentifier") || read(app, "displayIdentifier");
-  return !!id && id !== "com.apple.springboard" && id !== "com.apple.SiriViewService";
+  const id = appID(app);
+  if (!id || id === "com.apple.springboard" || assistant(id)) return false;
+  track(id, scene || read(app, "mainScene"));
+  return true;
 }
 
 const indicators = ["MTLumaDodgePillView", "SBHomeGrabberPillView", "SBHomeIndicatorView",
@@ -170,7 +258,8 @@ function validFrame(r, w, h) {
          Math.abs(x + width / 2 - w / 2) <= 2 && y > h * 0.8 && y + height <= h;
 }
 function measure(view, w, h) {
-  if (!read(view, "window")) return null;
+  const window = read(view, "window");
+  if (!window || read(window, "isHidden")) return null;
   const bounds = read(view, "bounds");
   if (!bounds) return null;
   const rect = read(view, "convertRect:toView:", bounds, B.root);
@@ -184,9 +273,22 @@ function suggested(view, w, h) {
   return validFrame(rect, w, h) ? rect : null;
 }
 function systemFrame(w, h) {
+  // A newly attached indicator can replace one that is still in the hierarchy.
+  if (B.candidate) {
+    const view = B.candidate;
+    B.candidate = null;
+    if (measure(view, w, h)) native = view;
+  }
   const current = measure(native, w, h);
   if (current) return current;
+  if (native) nextScan = 0;
   native = null;
+  // Revalidate the last live view before scanning. Never reuse a stale frame.
+  if (B.lastNative && !B.visible) {
+    const frame = measure(B.lastNative, w, h);
+    if (frame) { native = B.lastNative; return frame; }
+    B.lastNative = null;
+  }
   // Do not walk all SpringBoard windows on every animation tick.
   if (Date.now() >= nextScan) {
     nextScan = Date.now() + 2000;
@@ -218,7 +320,11 @@ function restoreNative() {
 }
 function updateNative() {
   const target = native;
-  if (masked === target) return;
+  if (masked && masked === target) {
+    const current = read(target, "maskView");
+    if (current && current.call("isEqual:", mask)) return;
+    masked = null;
+  }
   restoreNative();
   if (!target || !responds(target, "setMaskView:") || target.call("maskView")) return;
   if (!mask) mask = cls("UIView").alloc().call("init");
@@ -285,7 +391,7 @@ function stopMotion() {
   if (previous) previous.layer.call("removeAnimationForKey:", motionKey);
 }
 function maintainMotion() {
-  if (!motion || !B.visible || Date.now() < motion.check) return;
+  if (!motion || Date.now() < motion.check) return;
   motion.check = Date.now() + 800;
   try {
     if (!motion.layer.call("animationForKey:", motionKey))
@@ -296,14 +402,14 @@ function maintainMotion() {
   }
 }
 
-function startMotion(stops, speed) {
+function startMotion(stops, speed, warmOnly = false) {
   const gradient = stops.length > 1;
-  const layer = gradient ? B.grad : B.pill.call("layer");
+  const layer = warmOnly ? null : (gradient ? B.grad : B.pill.call("layer"));
   const key = stops.join(",") + "/" + speed;
   if (motion && motion.key === key) return;
-  stopMotion();
+  if (!warmOnly) stopMotion();
   if (cachedMotion && cachedMotion.key === key) {
-    motion = { key, layer, animation: cachedMotion.animation, check: 0 };
+    if (!warmOnly) motion = { key, layer, animation: cachedMotion.animation, check: 0 };
     return;
   }
   try {
@@ -319,7 +425,7 @@ function startMotion(stops, speed) {
     animation.call("setDuration:", speed);
     animation.call("setRepeatCount:", 1e9);
     cachedMotion = { key, animation };
-    motion = { key, layer, animation, check: 0 };
+    if (!warmOnly) motion = { key, layer, animation, check: 0 };
   } catch (error) {
     // The model already contains the selected gradient, even without motion.
     log("HomeBar 无法启动流光 " + error);
@@ -364,10 +470,31 @@ function paint() {
   }
 }
 
+// Cache keyframes while on the home screen without installing a window.
+function warmMotion() {
+  if (B.visible || !B.active || !(pref("alwaysShowInApp") ?? true) ||
+      choice("color", "white") === "system" || pref("shimmer") === false) return;
+  const stops = GRADIENTS[choice("style", "solid")] || [wantedColor().hex];
+  startMotion(stops, clamp(Number(pref("shimmerSpeed")) || 4, 1, 12), true);
+}
+
+let pending = false;
+function soon() {
+  if (pending || typeof after !== "function") return;
+  pending = true;
+  after(0.02, () => { pending = false; refresh(); });
+}
+
 function refresh() {
   try {
     // Native mode must also remove the overlay, which occupies the same frame.
-    if (!B.active || !(pref("alwaysShowInApp") ?? true) || !inApp()) {
+    if (!B.active || !(pref("alwaysShowInApp") ?? true)) {
+      hideOverlay();
+      track(null, null);
+      B.candidate = B.lastNative = null;
+      return;
+    }
+    if (!inApp() || moving()) {
       hideOverlay();
       native = null;
       nextScan = 0;
@@ -378,6 +505,7 @@ function refresh() {
     const w = bounds[2], h = bounds[3];
     const frame = w > 0 && h > 0 && systemFrame(w, h);
     if (!frame) { hideOverlay(); return; }
+    if (native) B.lastNative = native;
     const key = frame.join(",");
     if (B.lastFrame !== key) {
       B.pill.call("setFrame:", frame);
@@ -391,19 +519,36 @@ function refresh() {
       B.dirty = false;
     }
     if (B.followSystem) updateInk();
-    if (!B.visible) {
-      B.visible = true;
-      B.win.call("setHidden:", false);
-    }
-    updateNative();
+    // Install colors, animation and the native mask before revealing the window.
     maintainMotion();
+    updateNative();
+    if (!B.visible) {
+      B.win.call("setHidden:", false);
+      B.visible = true;
+    }
+    findCard();
   } catch (e) {
     hideOverlay();
     if (!B.failed) { B.failed = true; log("HomeBar 刷新失败 " + e); }
   }
 }
 
-onSwitch(on => { B.active = !!on; refresh(); });
-onPrefs(() => { B.dirty = true; refresh(); });
-every(0.16, refresh);
+onSwitch(on => { pending = false; B.active = !!on; refresh(); });
+onPrefs(() => { B.dirty = true; refresh(); warmMotion(); });
+// React to early layout events, with a timer for systems without those views.
+if (typeof hook === "function") {
+  for (const name of ["MTLumaDodgePillView", "SBFluidSwitcherItemContainer"]) {
+    if (!cls(name)) continue;
+    hook(name, "didMoveToWindow", (view, orig) => {
+      orig();
+      if (!B.active || !read(view, "window")) return;
+      if (name === "MTLumaDodgePillView") B.candidate = view;
+      else if (!tracking.card) tracking.attempted = false;
+      nextScan = 0;
+      soon();
+    });
+  }
+}
+every(0.08, refresh);
 refresh();
+warmMotion();

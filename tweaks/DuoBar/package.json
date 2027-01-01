@@ -1,10 +1,10 @@
 {
   "id": "com.xiemu.duobar",
   "name": "DuoBar",
-  "version": "1.1.21",
+  "version": "1.1.22",
   "author": "F1Z",
   "section": "状态栏",
-  "description": "电量环中央显示 Wi-Fi 图标或蜂窝信号柱。使用蜂窝数据时，环下方跟随系统显示网络制式，双卡时柱下短点显示副卡信号。设计灵感来自 34306 的 DuoBar。",
+  "description": "电量环中央显示 Wi-Fi 图标或蜂窝信号柱。使用蜂窝数据时，环下方跟随系统显示网络制式，单卡和双卡均只显示一排信号柱。Wi-Fi 模式保留原有单双卡信号点。设计灵感来自 34306 的 DuoBar。",
   "prefs": [
     {
       "key": "enabled",

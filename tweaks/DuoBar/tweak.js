@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.21';
+const ring = true, build = 'Ring 1.1.22';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -57,18 +57,17 @@ function boltAlpha(x,y,b) {
   return hits/16;
 }
 // Fit four round-ended columns in the center of the 34 pt ring.
-// The lower row uses the second line's own displayed strength, including zero.
-function cellularBars(dual,cell,second) {
-  const bottom=dual?19.15:20.85;
+// Cellular mode always displays one row, even when two lines are enabled.
+function cellularBars(cell) {
+  const bottom=20.85;
   return Array.from({length:4},(_,k)=>({
-    x:(k-1.5)*3.4, top:bottom-(dual?3.65:4.8)-k*1.15, bottom,
-    alpha:k<cell?1:.26, lower:k<second?1:.26
+    x:(k-1.5)*3.4, top:bottom-4.8-k*1.15, bottom, alpha:k<cell?1:.26
   }));
 }
 function masks(percent,wifi,cell,showPercent=true,second=-1,charging=false) {
   const bolt=ring && charging && showPercent?chargeLayout(percent):null;
-  const dual=ring && second>=0;
-  const bars=ring && wifi<0 && cell>=0 ? cellularBars(dual,cell,second) : null;
+  const dual=ring && wifi>=0 && second>=0;
+  const bars=ring && wifi<0 && cell>=0 ? cellularBars(cell) : null;
   // Geometry in 34 pt coordinates. Leave a curved notch around the digits.
   const gap=bolt?(percent===100?10.1:percent<10?7.2:9.4):percent===100?8.55:percent<10?4.35:7.15;
   // Measure the visible sweep on the centerline, excluding the label notch.
@@ -124,9 +123,8 @@ function masks(percent,wifi,cell,showPercent=true,second=-1,charging=false) {
           const px=dx-bar.x;
           const py=y-Math.max(bar.top+1,Math.min(bar.bottom-1,y));
           fg=Math.max(fg,dot(px,py,1)*bar.alpha);
-          if (dual) fg=Math.max(fg,dot(px,y-21.15,.95)*bar.lower);
         }
-      } else if (y>24 || !ring) for (let k=0;k<4;k++) {
+      } else if ((wifi>=0 && y>24) || !ring) for (let k=0;k<4;k++) {
         // Wi-Fi keeps single-SIM arc dots or the original dual-SIM grid.
         const offset=(k-1.5)*(dual?3.88:ring?5.35:5);
         const edge=k===0 || k===3;
@@ -634,7 +632,7 @@ function update(item) {
   const {panel,images,label,network,wireless}=item.ui;
   if (wifi<0 && !radio) radio=(cell>=0 && systemBadge(item.owners,type)) || '—';
   if (radio) fitBadge(item.ui,radioNode,badge || {text:radio,labels:[]});
-  const bitmapKey=[pct,wifi,cell,second,showPercent,charging].join(':');
+  const bitmapKey=[pct,wifi,cell,wifi>=0?second:-1,showPercent,charging].join(':');
   const key=[bitmapKey,radio].join(':');
   if (item.key!==key || !item.attached) {
     if (cachedKey!==bitmapKey) {

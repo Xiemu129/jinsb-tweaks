@@ -598,7 +598,7 @@ function ensureLabel() {
         if (white) Q(l, "setTextColor:", white);
         const clear = Q(K("UIColor"), "clearColor");
         if (clear) Q(l, "setBackgroundColor:", clear);
-        const font = Q(K("UIFont"), "systemFontOfSize:weight:", 12, 0.3);
+        const font = Q(K("UIFont"), "systemFontOfSize:weight:", 11, 0.3);
         if (font) Q(l, "setFont:", font);
         Q(l, "setTextAlignment:", 1);
         Q(l, "setNumberOfLines:", 1);
@@ -673,10 +673,10 @@ function attachLabel(host, el) {
         const w = b ? num(b[2]) : 0, h = b ? num(b[3]) : 0;
         if (w > 0 && h > 0) {
             const cb = contentBottomOf(host);
-            let lh = 16;
-            let ly = Math.round((isFinite(cb) ? cb : 0) + 4);
-            if (!(ly > 0)) ly = Math.max(0, h - 20);
-            if (ly + lh > h - 2) ly = Math.max(0, h - 2 - lh);
+            let lh = 13;
+            let ly = Math.round((isFinite(cb) ? cb : 0) + 2);
+            if (!(ly > 0)) ly = Math.max(0, h - 16);
+            if (ly + lh > h - 1) ly = Math.max(0, h - 1 - lh);
             const lx = 6, lw = Math.max(40, w - 12);
             const sig = tag + "|" + Math.round(w) + "|" + Math.round(h) + "|" + ly + "|" + Math.round(cb);
             if (sig !== gLabelFrameSig) {
@@ -755,7 +755,7 @@ function onPreferredOutsets(self, orig, mode, suggested, maximum) {
         if (Number(mode) !== 2) return base;
         if (!Array.isArray(base) || base.length < 4) return base;
         const userEh = npref("extraHeight", 0, 60), ew = npref("extraWidth", 0, 80);
-        const eh = userEh + 10;  // automatic padding so the lyric line sits clear of the artwork
+        const eh = Math.max(userEh, 16);  // minimum height needed to fit the lyric row below the artwork
         const out = base.slice();
         out[2] = Number(out[2]) - eh;
         out[1] = Number(out[1]) - ew / 2;

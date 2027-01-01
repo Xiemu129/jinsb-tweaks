@@ -421,6 +421,13 @@ function natAvRead(src) {
     }
     return out;
 }
+function natBadgeRefresh() {
+    if (!nat.badge) return;
+    const a = natAvRead(nat.src);
+    const pic = (a && a.badge) || nat.iconS;
+    if (pic) Q(nat.badge, "setImage:", pic);
+    Q(nat.badge, "setHidden:", !pic);
+}
 // the leading view at the size of the settings; a group's picture gets its corner and the badge at its lower right
 function natLeadLayout(m, tell) {
     if (m < 1 && !tell) return;
@@ -440,6 +447,7 @@ function natLeadLayout(m, tell) {
         Q(nat.badge, "setAutoresizingMask:", 1 | 2 | 8 | 16);
         Q(pv, "addSubview:", nat.badge);
     }
+    natBadgeRefresh();
     const b = Q(pv, "bounds") || [0, 0, 0, 0];
     if (nat.badge) {
         const w = b[2] > 1 ? Math.min(b[2], b[3]) : s, k = w * 0.42, want = [b[2] - k, b[3] - k, k, k];
@@ -456,7 +464,7 @@ function natAvApply(g, n) {
         if (!same(a.av, nat.av)) { natAvSet(a.av); Q(nat.lead, "setImage:", m === 3 ? nat.avB : nat.avS); }
         nat.avRound = a.round;
         natLeadLayout(m, false);
-        if (nat.badge) { Q(nat.badge, "setImage:", a.badge || nat.iconS); Q(nat.badge, "setHidden:", false); }
+        natBadgeRefresh();
         say(`picture: group picture, badge ${a.badge ? "stock" : "app icon"} (try ${n + 1})`);
         natLeadLayout(m, true);
         return;

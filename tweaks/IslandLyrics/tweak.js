@@ -1,4 +1,4 @@
-// Island Lyrics - show the current lyric in a Dynamic Island style capsule.
+// Island Lyrics - show the current lyric inside the native Dynamic Island now playing element.
 const FAIL = {};
 function T(o, sel, ...a) { if (!o) return FAIL; try { const r = o.call(sel, ...a); return r === undefined ? null : r; } catch (e) { return FAIL; } }
 function Q(o, sel, ...a) { const r = T(o, sel, ...a); return r === FAIL ? null : r; }
@@ -129,18 +129,16 @@ const DEF = { enabled: true, onlineLyrics: true, extraHeight: 20, extraWidth: 0 
 function P(k) { const v = pref(k); return v === undefined || v === null ? DEF[k] : v; }
 function npref(k, lo, hi) { const v = num(P(k)); return Math.max(lo, Math.min(hi, isFinite(v) ? v : DEF[k])); }
 
-let gEnabled = true, gJinsbOn = true;
-let gWin = null, gPill = null, gArt = null, gLyric = null, gWave = null;
-let gScreenW = 402, gScreenH = 874;
-let gLastRaw = null, gLrc = { raw: null, mode: "none", lines: [], plain: [] };
-let gLastLine = null, gLastTitle = null, gLastArtKey = null;
-let gInfoAt = 0, gElapsed = 0, gDuration = 0, gRate = 1, gPlaying = false;
+let gEnabled = true, gJinsbOn = true, gOnline = true;
+let gLrc = { raw: null, mode: "none", lines: [], plain: [] };
+let gLastTitle = null;
 let gHideAt = 0;
 let gMediaLogged = false, gKeysLogged = false, gKeysSig = "";
 let gNoDictAt = 0, gEmptyAt = 0;
-let gArtist = "", gTitle = "", gBundleId = null;
-let gOnline = true, gLyricCache = {}, gLyricTry = {}, gLyricKey = "", gLyricRaw = null;
+let gBundleId = null;
+let gLyricCache = {}, gLyricTry = {}, gLyricKey = "", gLyricRaw = null;
 let gSongTitle = "", gSongArtist = "", gSongDur = 0, gSongSeenAt = 0, gSongBundle = null;
+let gDispLine = "", gShowLabel = false;
 
 function mediaController() {
     const mcCls = K("SBMediaController");
@@ -150,22 +148,6 @@ function mediaController() {
     }
     return null;
 }
-function artworkImage(data) {
-    if (!data) return null;
-    return M(K("UIImage"), "imageWithData:", data);
-}
-function appIcon(bid) {
-    if (!bid) return null;
-    const UI = K("UIImage");
-    const light = Q(UI, "_applicationIconImageForBundleIdentifier:format:scale:appearance:style:", bid, 2, 3, null, 1);
-    if (light) return light;
-    return Q(UI, "_applicationIconImageForBundleIdentifier:format:scale:", bid, 2, 3);
-}
-function systemImage(name) {
-    if (!name) return null;
-    return Q(K("UIImage"), "systemImageNamed:", name);
-}
-
 function parseLyrics(raw) {
     if (!raw) return { mode: "none", lines: [], plain: [] };
     if (gLrc.raw === raw) return gLrc;
@@ -223,93 +205,6 @@ function lastTimed(l, elapsed) {
         else break;
     }
     return cur || (l.lines.length ? l.lines[0].text : null);
-}
-
-function ensureUI() {
-    if (gWin) return true;
-    try {
-        const app = Q(K("UIApplication"), "sharedApplication");
-        const wins = app ? list(Q(app, "windows")) : [];
-        let scene = null;
-        for (const w of wins) {
-            const sc = w ? Q(w, "windowScene") : null;
-            if (sc) { scene = sc; if (S(Q(w, "class")) === "SBHomeScreenWindow") break; }
-        }
-        const screen = Q(K("UIScreen"), "mainScreen");
-        const b = screen ? Q(screen, "bounds") : null;
-        if (Array.isArray(b) && b.length >= 4) { gScreenW = b[2]; gScreenH = b[3]; }
-        const winCls = K("UIWindow");
-        if (!winCls) { say("no UIWindow"); return false; }
-        const w = scene && has(winCls, "alloc") ? (M(M(winCls, "alloc"), "initWithWindowScene:", scene) || M(M(winCls, "alloc"), "initWithFrame:", [0, 0, gScreenW, gScreenH])) : M(M(winCls, "alloc"), "initWithFrame:", [0, 0, gScreenW, gScreenH]);
-        if (!w) { say("window create failed"); return false; }
-        Q(w, "setFrame:", [0, 0, gScreenW, gScreenH]);
-        Q(w, "setBackgroundColor:", Q(K("UIColor"), "clearColor"));
-        Q(w, "setWindowLevel:", 10000000);
-        Q(w, "setUserInteractionEnabled:", false);
-        Q(w, "setOpaque:", false);
-        const pill = M(M(K("UIView"), "alloc"), "initWithFrame:", [0, 0, 200, 54]);
-        Q(pill, "setBackgroundColor:", Q(K("UIColor"), "blackColor"));
-        Q(pill, "setClipsToBounds:", true);
-        const layer = Q(pill, "layer");
-        if (layer) { Q(layer, "setCornerRadius:", 27); Q(layer, "setCornerCurve:", "continuous"); }
-        const art = M(M(K("UIImageView"), "alloc"), "initWithFrame:", [10, 9, 36, 36]);
-        Q(art, "setContentMode:", 2);
-        Q(art, "setClipsToBounds:", true);
-        const al = Q(art, "layer");
-        if (al) { Q(al, "setCornerRadius:", 8); Q(al, "setCornerCurve:", "continuous"); }
-        const lyric = M(M(K("UILabel"), "alloc"), "initWithFrame:", [54, 0, 100, 54]);
-        Q(lyric, "setTextColor:", Q(K("UIColor"), "whiteColor"));
-        Q(lyric, "setFont:", Q(K("UIFont"), "systemFontOfSize:weight:", 14, 0.3));
-        Q(lyric, "setNumberOfLines:", 1);
-        Q(lyric, "setTextAlignment:", 1);
-        Q(lyric, "setAdjustsFontSizeToFitWidth:", true);
-        Q(lyric, "setMinimumScaleFactor:", 0.65);
-        const wave = M(M(K("UIImageView"), "alloc"), "initWithFrame:", [0, 0, 24, 24]);
-        Q(wave, "setContentMode:", 1);
-        Q(wave, "setTintColor:", Q(K("UIColor"), "whiteColor"));
-        const wi = systemImage("waveform");
-        if (wi) Q(wave, "setImage:", wi);
-        Q(pill, "addSubview:", art); Q(pill, "addSubview:", lyric); Q(pill, "addSubview:", wave);
-        Q(w, "addSubview:", pill);
-        Q(w, "setHidden:", true);
-        gWin = w; gPill = pill; gArt = art; gLyric = lyric; gWave = wave;
-        say("window created " + gScreenW + "x" + gScreenH);
-        return true;
-    } catch (e) { say("ensureUI err=" + e); return false; }
-}
-function applyFrame() {
-    if (!gWin) return;
-    const extraH = npref("extraHeight", 0, 60);
-    const extraW = npref("extraWidth", 0, 80);
-    const h = 34 + extraH;
-    let w = 200 + extraW;
-    if (w > gScreenW - 24) w = gScreenW - 24;
-    const x = Math.round((gScreenW - w) / 2);
-    const y = 10;
-    Q(gPill, "setFrame:", [x, y, w, h]);
-    const layer = Q(gPill, "layer");
-    if (layer) Q(layer, "setCornerRadius:", h / 2);
-    const size = Math.min(40, Math.max(26, h - 18));
-    Q(gArt, "setFrame:", [10, (h - size) / 2, size, size]);
-    Q(gWave, "setFrame:", [w - 10 - Math.min(26, size), (h - Math.min(26, size)) / 2, Math.min(26, size), Math.min(26, size)]);
-    Q(gLyric, "setFrame:", [10 + size + 8, 0, w - (10 + size + 8) - (10 + Math.min(26, size) + 6), h]);
-    say("frame " + w + "x" + h + " extra=" + extraW + "," + extraH);
-}
-function setArtwork(img, key) {
-    if (!gArt) return;
-    if (key && key === gLastArtKey) return;
-    gLastArtKey = key;
-    Q(gArt, "setImage:", img);
-    Q(gArt, "setHidden:", !img);
-}
-function show(visible) {
-    if (!gWin) return;
-    const want = !visible;
-    const hidden = Q(gWin, "isHidden");
-    if ((!!hidden) !== want) {
-        Q(gWin, "setHidden:", want);
-        say(visible ? "pill shown" : "pill hidden");
-    }
 }
 
 // read now playing from MediaRemote's MRNowPlayingRequest (iOS 26/27), falling back to SBMediaController
@@ -422,7 +317,7 @@ function readNowPlaying() {
         if (t1 - gEmptyAt > 5) { gEmptyAt = t1; say("empty info keys=" + (dict ? keysOf(dict).join(",") : "-")); }
         return null;
     }
-    if (gBundleId !== bundle) { gBundleId = bundle; gLastArtKey = null; }
+    if (gBundleId !== bundle) gBundleId = bundle;
     return { title, artist, lyrics, elapsed: isFinite(elapsed) ? elapsed : 0, duration: isFinite(duration) ? duration : 0,
              rate: isFinite(rate) ? rate : 1, playing: isPlaying, artData, bundle, time: Date.now() / 1000 };
 }
@@ -451,25 +346,180 @@ function onlineLyrics(info, now) {
     if (got) { gLyricCache[key] = got; gLyricRaw = got; }
     return gLyricRaw;
 }
+
+// ---------- native Dynamic Island (SBSystemApertureSceneElement) ----------
+let gLabel = null, gHost = null, gElement = null, gHostTag = "", gLabelAttached = false, gLabelFrameSig = "";
+let gLabelShown = false, gAttachLogged = false, gNativeHookOk = false, gOutsetsHookOk = false;
+let gNativeErrLogged = false, gOutsetsSig = "", gModeLogged = "", gHooksTried = false, gLineText = null;
+
+function canInstance(C, sel) { try { return Q(C, "instancesRespondToSelector:", sel) === true; } catch (e) { return false; } }
+function identityTag(o) {
+    try {
+        const d = Q(o, "description");
+        const t = d == null ? String(o) : String(d);
+        const m = t.match(/0x[0-9a-f]+/i);
+        return m ? m[0].toLowerCase() : t;
+    } catch (e) { return ""; }
+}
+function elementId(el) { if (!el) return ""; const v = Q(el, "elementIdentifier"); return v == null ? "" : String(v); }
+function isNowPlayingId(id) { return /nowplaying/i.test(String(id || "")); }
+function layoutModeOf(el) { const v = Q(el, "layoutMode"); const n = Number(v); return isFinite(n) ? n : NaN; }
+
+function ensureLabel() {
+    if (gLabel) return gLabel;
+    try {
+        const U = K("UILabel");
+        if (!U) return null;
+        const l = M(M(U, "alloc"), "init");
+        if (!l) return null;
+        const white = Q(K("UIColor"), "whiteColor");
+        if (white) Q(l, "setTextColor:", white);
+        const clear = Q(K("UIColor"), "clearColor");
+        if (clear) Q(l, "setBackgroundColor:", clear);
+        const font = Q(K("UIFont"), "systemFontOfSize:weight:", 12, 0.3);
+        if (font) Q(l, "setFont:", font);
+        Q(l, "setTextAlignment:", 1);
+        Q(l, "setNumberOfLines:", 1);
+        Q(l, "setAdjustsFontSizeToFitWidth:", true);
+        Q(l, "setMinimumScaleFactor:", 0.55);
+        Q(l, "setUserInteractionEnabled:", false);
+        Q(l, "setClipsToBounds:", true);
+        Q(l, "setHidden:", true);
+        gLabel = l;
+    } catch (e) { say("label err=" + e); gLabel = null; }
+    return gLabel;
+}
+function setLabelVisible(visible) {
+    gShowLabel = !!visible;
+    if (!gLabel) return;
+    const want = !visible;
+    const hidden = Q(gLabel, "isHidden");
+    if ((!!hidden) !== want) {
+        Q(gLabel, "setHidden:", want);
+        say(visible ? "label shown" : "label hidden");
+    }
+    gLabelShown = !!visible;
+}
+function applyLabelText() {
+    if (!gLabel) return;
+    if (gDispLine && gDispLine !== gLineText) { gLineText = gDispLine; Q(gLabel, "setText:", gDispLine); }
+}
+function attachLabel(host, el) {
+    const label = ensureLabel();
+    if (!label || !host) return;
+    try {
+        const tag = identityTag(host);
+        if (!gLabelAttached || gHostTag !== tag) {
+            if (gHostTag) Q(label, "removeFromSuperview");
+            Q(host, "addSubview:", label);
+            gLabelAttached = true; gHostTag = tag; gLabelFrameSig = "";
+        } else {
+            Q(host, "bringSubviewToFront:", label);
+        }
+        const b = Q(host, "bounds");
+        const w = b ? num(b[2]) : 0, h = b ? num(b[3]) : 0;
+        if (w > 0 && h > 0) {
+            const sig = tag + "|" + Math.round(w) + "|" + Math.round(h);
+            if (sig !== gLabelFrameSig) {
+                gLabelFrameSig = sig;
+                Q(label, "setFrame:", [4, Math.max(0, h - 20), Math.max(0, w - 8), 18]);
+            }
+        }
+        applyLabelText();
+        setLabelVisible(gShowLabel);
+        if (!gAttachLogged) {
+            gAttachLogged = true;
+            say("native attached id=" + elementId(el) + " size=" + Math.round(w) + "x" + Math.round(h));
+        }
+    } catch (e) {
+        if (!gNativeErrLogged) { gNativeErrLogged = true; say("attach err=" + e); }
+    }
+}
+function onFrameInScene(self, orig, view) {
+    const result = orig();
+    try {
+        if (!gEnabled) { setLabelVisible(false); return result; }
+        const id = elementId(self);
+        if (!isNowPlayingId(id)) return result;
+        const mode = layoutModeOf(self);
+        if (isFinite(mode) && mode !== 2) {
+            gElement = self;
+            setLabelVisible(false);
+            const mk = "frame:" + mode;
+            if (gModeLogged !== mk) { gModeLogged = mk; say("element mode=" + mode + " not compact"); }
+            return result;
+        }
+        if (!view) return result;
+        const host = Q(view, "superview");
+        if (!host) return result;
+        gElement = self; gHost = host;
+        attachLabel(host, self);
+    } catch (e) {
+        if (!gNativeErrLogged) { gNativeErrLogged = true; say("frame err=" + e); }
+    }
+    return result;
+}
+function onPreferredOutsets(self, orig, mode, suggested, maximum) {
+    let base = null;
+    try { base = orig(); } catch (e) {}
+    try {
+        if (!gEnabled) return base;
+        if (!isNowPlayingId(elementId(self))) return base;
+        if (Number(mode) !== 2) return base;
+        if (!Array.isArray(base) || base.length < 4) return base;
+        const eh = npref("extraHeight", -20, 60), ew = npref("extraWidth", 0, 80);
+        const out = base.slice();
+        out[2] = Number(out[2]) - eh;
+        out[1] = Number(out[1]) - ew / 2;
+        out[3] = Number(out[3]) - ew / 2;
+        const sig = mode + "|" + eh + "|" + ew + "|" + base.map(x => Math.round(Number(x))).join(",");
+        if (sig !== gOutsetsSig) {
+            gOutsetsSig = sig;
+            say("outsets mode=" + mode + " base=" + base.join(",") + " -> " + out.join(","));
+        }
+        return out;
+    } catch (e) { return base; }
+}
+function installNativeHooks() {
+    if (gHooksTried) return;
+    gHooksTried = true;
+    try {
+        const C = K("SBSystemApertureSceneElement");
+        if (!C) { say("no SBSystemApertureSceneElement class"); return; }
+        if (canInstance(C, "_frameInSceneContainerForView:")) {
+            gNativeHookOk = hook("SBSystemApertureSceneElement", "_frameInSceneContainerForView:", onFrameInScene) === true;
+        } else say("missing _frameInSceneContainerForView:");
+        if (canInstance(C, "preferredEdgeOutsetsForLayoutMode:suggestedOutsets:maximumOutsets:")) {
+            gOutsetsHookOk = hook("SBSystemApertureSceneElement", "preferredEdgeOutsetsForLayoutMode:suggestedOutsets:maximumOutsets:", onPreferredOutsets) === true;
+        } else say("missing preferredEdgeOutsetsForLayoutMode:suggestedOutsets:maximumOutsets:");
+        say("native hooks frame=" + gNativeHookOk + " outsets=" + gOutsetsHookOk);
+    } catch (e) { say("native hook err=" + e); }
+}
+function applyIslandLayoutRefresh() {
+    try {
+        for (const name of ["SAUIElementView", "SBSystemApertureContainerView", "_SBSystemApertureMagiciansCurtainView"]) {
+            const arr = views(name);
+            if (!Array.isArray(arr)) continue;
+            for (const v of arr) {
+                if (has(v, "setNeedsLayout")) Q(v, "setNeedsLayout");
+                if (has(v, "layoutIfNeeded")) Q(v, "layoutIfNeeded");
+            }
+        }
+    } catch (e) {}
+}
+
 function tick() {
     try {
-        if (!gEnabled || !gJinsbOn) { show(false); return; }
+        if (!gEnabled || !gJinsbOn) { setLabelVisible(false); return; }
         const info = readNowPlaying();
         if (!info) {
             if (gHideAt === 0) gHideAt = Date.now() / 1000 + 1.5;
-            if (Date.now() / 1000 >= gHideAt) show(false);
+            if (Date.now() / 1000 >= gHideAt) setLabelVisible(false);
             return;
         }
-        gTitle = info.title || "";
-        gArtist = info.artist || "";
-        gDuration = info.duration || 0;
-        gRate = info.rate || 1;
-        gPlaying = info.playing;
-        gInfoAt = info.time;
-        gElapsed = info.elapsed;
-        if (!gPlaying) {
+        if (!info.playing) {
             if (gHideAt === 0) gHideAt = Date.now() / 1000 + 1.2;
-            if (Date.now() / 1000 >= gHideAt) show(false);
+            if (Date.now() / 1000 >= gHideAt) setLabelVisible(false);
             return;
         }
         gHideAt = 0;
@@ -481,17 +531,14 @@ function tick() {
             if (ol) { rawLyrics = ol; lyricSrc = "online"; }
         }
         const lyric = pickLyric(rawLyrics, cur, info.duration) || info.title || "正在播放";
-        if (!ensureUI()) return;
-        applyFrame();
-        const art = artworkImage(info.artData) || appIcon(info.bundle) || systemImage("music.note");
-        const artKey = (info.bundle || "") + "|" + (info.title || "") + "|" + (info.artData ? "a" : "i");
-        setArtwork(art, artKey);
-        if (lyric !== gLastLine) {
-            gLastLine = lyric;
-            Q(gLyric, "setText:", lyric);
+        gDispLine = lyric;
+        if (gLabel) {
+            applyLabelText();
+            setLabelVisible(true);
+        } else {
+            gShowLabel = true;
         }
-        show(true);
-        if (gLastTitle !== info.title) {
+        if (gLastTitle !== info.title && info.title) {
             gLastTitle = info.title;
             say("playing title=" + (info.title || "-") + " artist=" + (info.artist || "-") + " lyrics=" + (rawLyrics ? rawLyrics.length : 0) + " src=" + lyricSrc + " line=" + lyric);
         }
@@ -501,12 +548,14 @@ function tick() {
 function applyPrefs() {
     gEnabled = P("enabled") === undefined ? true : !!P("enabled");
     gOnline = P("onlineLyrics") === undefined ? true : !!P("onlineLyrics");
-    if (gEnabled && !gWin) ensureUI();
-    if (gWin) applyFrame();
-    if (!gEnabled) { show(false); Q(gLyric, "setText:", ""); gLastLine = null; }
+    if (!gEnabled) setLabelVisible(false);
+    applyIslandLayoutRefresh();
+    after(0.3, applyIslandLayoutRefresh);
 }
+
+installNativeHooks();
 applyPrefs();
 onPrefs(applyPrefs);
-onSwitch(function (on) { gJinsbOn = !!on; if (!on) show(false); else { gLastLine = null; tick(); } });
+onSwitch(function (on) { gJinsbOn = !!on; if (!on) setLabelVisible(false); else { gLineText = null; tick(); } });
 every(0.4, tick);
 after(0.5, tick);

@@ -1,0 +1,95 @@
+{
+  "id": "com.yangjiii.island",
+  "name": "Notisland",
+  "version": "1.0",
+  "author": "YangJiiii",
+  "section": "System",
+  "description": "Notifications in the Dynamic Island, drawn with the island's own elements: the picture on the left, the name on the right, and the title and message when it opens large. Tap to open the notification.",
+  "prefs": [
+    {
+      "key": "nativeBig",
+      "title": "Open large",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "hold",
+      "title": "Show for (seconds)",
+      "kind": "slider",
+      "default": 4,
+      "min": 2,
+      "max": 10,
+      "step": 1
+    },
+    {
+      "key": "natTitle",
+      "title": "Title size",
+      "kind": "slider",
+      "default": 14,
+      "min": 12,
+      "max": 20,
+      "step": 1
+    },
+    {
+      "key": "natBody",
+      "title": "Message size",
+      "kind": "slider",
+      "default": 13,
+      "min": 11,
+      "max": 18,
+      "step": 1
+    },
+    {
+      "key": "natIcon",
+      "title": "Small icon",
+      "kind": "slider",
+      "default": 20,
+      "min": 16,
+      "max": 32,
+      "step": 1
+    },
+    {
+      "key": "natIconBig",
+      "title": "Large icon",
+      "kind": "slider",
+      "default": 30,
+      "min": 24,
+      "max": 56,
+      "step": 1
+    },
+    {
+      "key": "natTitleColor",
+      "title": "Title color (#RRGGBB)",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "key": "natBodyColor",
+      "title": "Message color (#RRGGBB)",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "key": "natNameColor",
+      "title": "Name color, right side (#RRGGBB)",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "kind": "note",
+      "title": "Leave a color empty for the default: white title, faded white message, name in the app icon's color. Alpha works too: #RRGGBBAA."
+    },
+    {
+      "key": "nowText",
+      "title": "Right side text when large",
+      "kind": "text",
+      "default": "now"
+    },
+    {
+      "key": "test",
+      "title": "Test (switch on to see a sample)",
+      "kind": "switch",
+      "default": false
+    }
+  ]
+}

@@ -4,7 +4,7 @@
  "packages": [
   {
    "id": "com.xiemu.ipaddock",
-   "name": "iPad 程序坞",
+   "name": "iPadDock",
    "version": "3.1",
    "author": "F1Z",
    "description": "在 iPhone 上开启 iPad 悬浮程序坞",

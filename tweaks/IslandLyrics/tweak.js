@@ -304,8 +304,12 @@ function setArtwork(img, key) {
 }
 function show(visible) {
     if (!gWin) return;
-    const h = Q(gWin, "isHidden");
-    if (!!h === !visible) Q(gWin, "setHidden:", !visible);
+    const want = !visible;
+    const hidden = Q(gWin, "isHidden");
+    if ((!!hidden) !== want) {
+        Q(gWin, "setHidden:", want);
+        say(visible ? "pill shown" : "pill hidden");
+    }
 }
 
 // read now playing from MediaRemote's MRNowPlayingRequest (iOS 26/27), falling back to SBMediaController

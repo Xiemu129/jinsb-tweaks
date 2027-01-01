@@ -80,10 +80,14 @@ function detectLive(info) {
     if (looksLyric(al) && !looksLyric(t)) {
         return { line: al, songTitle: t, songArtist: a || "", pattern: "album" };
     }
-    if (looksLyric(t) && a.indexOf("/") >= 0) {
+    if (a.indexOf("/") >= 0) {
         const i = a.lastIndexOf("/");
         const origTitle = a.slice(i + 1).trim(), origArtist = a.slice(0, i).trim();
-        if (origTitle) return { line: t, songTitle: origTitle, songArtist: origArtist, pattern: "title" };
+        const sameSong = !!(gSongTitle && origTitle && normText(origTitle) === normText(gSongTitle));
+        if (origTitle && (looksLyric(t) || t === origTitle || sameSong)) {
+            const reverted = (t === origTitle);
+            return { line: reverted ? null : t, songTitle: origTitle, songArtist: origArtist, pattern: "title" };
+        }
     }
     return null;
 }
@@ -173,6 +177,7 @@ let gBundleId = null;
 let gLyricCache = {}, gLyricTry = {}, gLyricKey = "", gLyricRaw = null;
 let gSongTitle = "", gSongArtist = "", gSongDur = 0, gSongSeenAt = 0, gSongBundle = null;
 let gDispLine = "", gShowLabel = false;
+let gLiveSong = "", gLiveAt = 0;
 
 function mediaController() {
     const mcCls = K("SBMediaController");
@@ -378,20 +383,23 @@ function updateSongIdentity(info) {
         gSongSeenAt = Date.now() / 1000; gSongBundle = info.bundle || null;
     }
 }
-function onlineLyrics(info, now) {
-    if (!gOnline) return null;
-    updateSongIdentity(info);
-    if (!gSongTitle || isMetaTitle(gSongTitle)) return null;
+function ensureSongLyrics(now) {
+    if (!gOnline || !gSongTitle || isMetaTitle(gSongTitle)) return null;
     const key = gSongTitle + "|" + gSongArtist + "|" + (gSongBundle || "");
     if (gLyricKey !== key) { gLyricKey = key; gLyricRaw = gLyricCache[key] || null; }
     if (gLyricRaw) return gLyricRaw;
-    if (now - gSongSeenAt < 1.0) return null;
+    if (now - gSongSeenAt < 0.8) return null;
     const rec = gLyricTry[key];
     if (rec && now - rec < 30) return null;
     gLyricTry[key] = now;
     const got = fetchLyricsNetEase(gSongTitle, gSongArtist, gSongDur);
     if (got) { gLyricCache[key] = got; gLyricRaw = got; }
     return gLyricRaw;
+}
+function onlineLyrics(info, now) {
+    if (!gOnline) return null;
+    updateSongIdentity(info);
+    return ensureSongLyrics(now);
 }
 
 // ---------- native Dynamic Island (SBSystemApertureSceneElement) ----------
@@ -754,20 +762,40 @@ function tick() {
         const live = detectLive(info);
         let rawLyrics = info.lyrics || null, lyricSrc = rawLyrics ? "np" : "none";
         let lyric = null;
-        if (live) {
-            lyric = live.line;
-            lyricSrc = "live-" + live.pattern;
-            gSongTitle = live.songTitle || gSongTitle;
-            gSongArtist = live.songArtist || "";
-            gSongDur = info.duration || 0;
-            gSongSeenAt = 0;
-            gSongBundle = info.bundle || null;
+        if (live && live.songTitle) {
+            if (gSongTitle !== live.songTitle || gSongArtist !== (live.songArtist || "")) {
+                gSongTitle = live.songTitle;
+                gSongArtist = live.songArtist || "";
+                gSongDur = info.duration || 0;
+                gSongSeenAt = now;
+                gSongBundle = info.bundle || null;
+            }
+            gLiveSong = live.songTitle;
+            if (live.line) {
+                gLiveAt = now;
+                lyric = live.line;
+                lyricSrc = "live-" + live.pattern;
+            } else {
+                if (!rawLyrics) {
+                    const ol = ensureSongLyrics(now);
+                    if (ol) { rawLyrics = ol; lyricSrc = "online"; }
+                }
+                lyric = rawLyrics ? pickLyric(rawLyrics, cur, info.duration) : null;
+                if (!lyric) { lyric = gDispLine || info.title || "正在播放"; lyricSrc = "hold"; }
+            }
         } else {
             if (!rawLyrics) {
                 const ol = onlineLyrics(info, now);
                 if (ol) { rawLyrics = ol; lyricSrc = "online"; }
             }
-            lyric = pickLyric(rawLyrics, cur, info.duration) || info.title || "正在播放";
+            lyric = pickLyric(rawLyrics, cur, info.duration);
+            if (!lyric) {
+                if (gLiveSong && gLiveSong === (info.title || "") && now - gLiveAt < 25 && gDispLine) {
+                    lyric = gDispLine; lyricSrc = "hold";
+                } else {
+                    lyric = info.title || "正在播放";
+                }
+            }
         }
         gDispLine = lyric;
         if (gLabel) {

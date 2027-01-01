@@ -23,6 +23,16 @@
    "file": "packages/com.xiemu.duobar-1.1.20.json",
    "sha256": "2356f0b53283f5e5c57c282204799d96147c1d80d0bec98cc8e720ec80872171",
    "icon": "icons/com.xiemu.duobar-dark.png"
+  },
+  {
+   "id": "com.nexium.homebar",
+   "name": "HomeBar",
+   "version": "1.1.1",
+   "author": "nexium",
+   "description": "A permanently visible, custom-coloured home indicator. A transparent high-level SpringBoard window draws a rounded pill at the bottom of the screen over apps, so the bar stays visible instead of fading out.",
+   "section": "Home Screen",
+   "file": "packages/com.nexium.homebar-1.1.1.json",
+   "sha256": "9cfd8b2ea276fbdb4d159180dbce3b1ac2828122c49c51bd9fc9e758d509178c"
   }
  ],
  "icon": "icons/f1z-repo.jpg"

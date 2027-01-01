@@ -1,0 +1,4 @@
+HomeBar 1.1.1 by nexium
+https://github.com/nexiumdevv/nexium-repo/blob/43d5172c311f9fa799b5594814ee7da6318730bc/com.nexium.homebar-1.1.1.json
+SHA-256 (com.nexium.homebar-1.1.1.json) 9cfd8b2ea276fbdb4d159180dbce3b1ac2828122c49c51bd9fc9e758d509178c
+tweak.js contains the unchanged script field. package.json contains all remaining fields.

@@ -1,0 +1,117 @@
+{
+  "id": "com.nexium.homebar",
+  "name": "HomeBar",
+  "version": "1.1.1",
+  "author": "nexium",
+  "description": "A permanently visible, custom-coloured home indicator. A transparent high-level SpringBoard window draws a rounded pill at the bottom of the screen over apps, so the bar stays visible instead of fading out.",
+  "section": "Home Screen",
+  "prefs": [
+    {
+      "key": "color",
+      "title": "Home bar color",
+      "kind": "choice",
+      "default": "White",
+      "options": [
+        "White",
+        "Black",
+        "Red",
+        "Green",
+        "Blue",
+        "Purple",
+        "Pink",
+        "Orange",
+        "Yellow",
+        "Cyan",
+        "Custom"
+      ]
+    },
+    {
+      "key": "style",
+      "title": "Fill style",
+      "kind": "choice",
+      "default": "Solid",
+      "options": [
+        "Solid",
+        "Sunset",
+        "Ocean",
+        "Aurora",
+        "Fire",
+        "Candy",
+        "Mint"
+      ]
+    },
+    {
+      "key": "shimmer",
+      "title": "Animated colour shimmer",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "shimmerSpeed",
+      "title": "Shimmer cycle (seconds)",
+      "kind": "slider",
+      "default": 4,
+      "min": 1,
+      "max": 12,
+      "step": 1
+    },
+    {
+      "key": "customColor",
+      "title": "Custom color (#RRGGBB)",
+      "kind": "text",
+      "default": "#FF2D55"
+    },
+    {
+      "key": "width",
+      "title": "Width (pt)",
+      "kind": "slider",
+      "default": 150,
+      "min": 60,
+      "max": 260,
+      "step": 1
+    },
+    {
+      "key": "height",
+      "title": "Height (pt)",
+      "kind": "slider",
+      "default": 9,
+      "min": 3,
+      "max": 20,
+      "step": 1
+    },
+    {
+      "key": "bottomInset",
+      "title": "Bottom inset (pt)",
+      "kind": "slider",
+      "default": 7,
+      "min": 0,
+      "max": 30,
+      "step": 1
+    },
+    {
+      "key": "keepNative",
+      "title": "Keep native SpringBoard home bar visible",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "coverNative",
+      "title": "Cover the native indicator area (minimum 160x10)",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "opacity",
+      "title": "Home bar opacity (%)",
+      "kind": "slider",
+      "default": 100,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "kind": "note",
+      "title": "The coloured pill is drawn by a SpringBoard overlay window, so it stays visible over apps. Turn the tweak off to restore the stock bar."
+    }
+  ]
+}

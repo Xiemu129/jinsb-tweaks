@@ -673,12 +673,20 @@ function attachLabel(host, el) {
         const w = b ? num(b[2]) : 0, h = b ? num(b[3]) : 0;
         if (w > 0 && h > 0) {
             const cb = contentBottomOf(host);
-            let lh = 13;
-            let ly = Math.round((isFinite(cb) ? cb : 0) + 2);
-            if (!(ly > 0)) ly = Math.max(0, h - 16);
+            const c0 = cb > 0 ? cb : h * 0.5;
+            const avail = Math.max(0, h - c0);
+            const gap = avail >= 16 ? 2 : 0;
+            const lh = Math.max(6, Math.min(13, Math.floor(avail - gap - 1)));
+            let ly = Math.round(c0 + gap);
             if (ly + lh > h - 1) ly = Math.max(0, h - 1 - lh);
             const lx = 6, lw = Math.max(40, w - 12);
-            const sig = tag + "|" + Math.round(w) + "|" + Math.round(h) + "|" + ly + "|" + Math.round(cb);
+            const fontPt = Math.max(7, Math.min(11, lh - 1));
+            if (fontPt !== gLabelFontPt) {
+                gLabelFontPt = fontPt;
+                const f = Q(K("UIFont"), "systemFontOfSize:weight:", fontPt, 0.3);
+                if (f) Q(label, "setFont:", f);
+            }
+            const sig = tag + "|" + Math.round(w) + "|" + Math.round(h) + "|" + ly + "|" + Math.round(lh) + "|" + Math.round(cb);
             if (sig !== gLabelFrameSig) {
                 gLabelFrameSig = sig;
                 Q(label, "setFrame:", [lx, ly, lw, lh]);
@@ -755,7 +763,7 @@ function onPreferredOutsets(self, orig, mode, suggested, maximum) {
         if (Number(mode) !== 2) return base;
         if (!Array.isArray(base) || base.length < 4) return base;
         const userEh = npref("extraHeight", 0, 60), ew = npref("extraWidth", 0, 80);
-        const eh = Math.max(userEh, 16);  // minimum height needed to fit the lyric row below the artwork
+        const eh = userEh;
         const out = base.slice();
         out[2] = Number(out[2]) - eh;
         out[1] = Number(out[1]) - ew / 2;

@@ -49,12 +49,12 @@
   {
    "id": "com.xiemu.islandlyrics",
    "name": "LyricsIsland",
-   "version": "0.8.10",
+   "version": "0.8.11",
    "author": "F1Z",
    "description": "在灵动岛里显示当前播放歌曲的实时歌词",
    "section": "灵动岛",
-   "file": "packages/com.xiemu.islandlyrics-0.8.10.json",
-   "sha256": "b85ae14c8fe9eee92aee40132ba1900ae54e2f9298be9457f44be7d250eb666c",
+   "file": "packages/com.xiemu.islandlyrics-0.8.11.json",
+   "sha256": "8efdfc0a3bd6bb3454a05fabf7a2a42007c914ca0a55eb32e58b985a82eae2bb",
    "icon": "icons/com.xiemu.islandlyrics-2.png"
   }
  ],

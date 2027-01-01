@@ -533,6 +533,20 @@ function installNativeHooks() {
 }
 function applyIslandLayoutRefresh() {
     try {
+        const el = gElement;
+        if (el) {
+            const mode = Number(layoutModeOf(el));
+            if (isFinite(mode) && has(el, "setLayoutMode:reason:")) {
+                Q(el, "setLayoutMode:reason:", mode, 0);
+            }
+            if (has(el, "view")) {
+                const sv = Q(el, "view");
+                if (sv) {
+                    if (has(sv, "setNeedsLayout")) Q(sv, "setNeedsLayout");
+                    if (has(sv, "layoutIfNeeded")) Q(sv, "layoutIfNeeded");
+                }
+            }
+        }
         for (const name of ["SAUIElementView", "SBSystemApertureContainerView", "_SBSystemApertureMagiciansCurtainView"]) {
             const arr = views(name);
             if (!Array.isArray(arr)) continue;
@@ -541,7 +555,13 @@ function applyIslandLayoutRefresh() {
                 if (has(v, "layoutIfNeeded")) Q(v, "layoutIfNeeded");
             }
         }
+        if (gHost && gLabel) attachLabel(gHost, gElement);
     } catch (e) {}
+}
+function requestIslandSizeRefresh() {
+    applyIslandLayoutRefresh();
+    after(0.18, applyIslandLayoutRefresh);
+    after(0.55, applyIslandLayoutRefresh);
 }
 
 function tick() {
@@ -585,8 +605,7 @@ function applyPrefs() {
     gEnabled = P("enabled") === undefined ? true : !!P("enabled");
     gOnline = P("onlineLyrics") === undefined ? true : !!P("onlineLyrics");
     if (!gEnabled) setLabelVisible(false);
-    applyIslandLayoutRefresh();
-    after(0.3, applyIslandLayoutRefresh);
+    requestIslandSizeRefresh();
 }
 
 installNativeHooks();

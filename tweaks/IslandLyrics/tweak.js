@@ -100,28 +100,40 @@ function splitSongFromArtist(a, title, album) {
     }
     return { songTitle: pt.parts[pt.parts.length - 1], songArtist: pt.parts.slice(0, -1).join("/") };
 }
+function playerKind(bundle) {
+    const x = String(bundle || "").toLowerCase();
+    if (x.indexOf("qqmusic") >= 0) return "qq";
+    if (x.indexOf("cloudmusic") >= 0 || x.indexOf("netease") >= 0) return "netease";
+    if (x.indexOf("spotify") >= 0 || x === "app.rainbow4409.lilac5094") return "spotify";
+    return "other";
+}
+function detectQQ(t, a, al) {
+    if (!t) return null;
+    const st = splitSongFromArtist(a, t, al);
+    let songTitle = st ? st.songTitle : (gSongTitle || "");
+    let songArtist = st ? (st.songArtist || "") : (gSongArtist || "");
+    if (!songTitle) return null;
+    const nt = normText(t), no = normText(songTitle);
+    const isSongName = !!(nt && no && (nt === no || (cjkCount(songTitle) >= 3 && nt.indexOf(no) >= 0)));
+    if (isSongName) return { line: null, songTitle: songTitle, songArtist: songArtist, pattern: "qq-title" };
+    return { line: t, songTitle: songTitle, songArtist: songArtist, pattern: "qq-title" };
+}
+function detectSpotify(t, a) {
+    if (!a) return null;
+    const nt = normText(t), na = normText(a);
+    if (nt && na && na.indexOf(nt) >= 0) return null;
+    if (looksLyric(a)) return { line: a, songTitle: t || gSongTitle || "", songArtist: "", pattern: "spotify-artist" };
+    return null;
+}
 function detectLive(info) {
+    const kind = playerKind(info.bundle);
     const t = String(info.title || "").trim();
     const a = String(info.artist || "").trim();
     const al = String(info.album || "").trim();
-    const st = splitSongFromArtist(a, t, al);
-    if (st && st.songTitle) {
-        // Artist encodes the song identity ("song — artist" / "artist/song"): Title carries the lyric line
-        const songTitle = st.songTitle, songArtist = st.songArtist || "";
-        const nt = normText(t), no = normText(songTitle);
-        const sameSong = !!(gSongTitle && no === normText(gSongTitle)) || !!(gLiveSong && no === normText(gLiveSong));
-        const looksTitle = !!(nt && no && (nt === no || (cjkCount(songTitle) >= 3 && nt.indexOf(no) >= 0)));
-        if (looksTitle) return { line: null, songTitle: songTitle, songArtist: songArtist, pattern: "title" };
-        if (looksLyric(t) || sameSong || (nt.length >= 2 && !looksTitle)) {
-            return { line: t, songTitle: songTitle, songArtist: songArtist, pattern: "title" };
-        }
-        return null;
-    }
-    // Spotify with a lyrics plugin: Title = song, Artist = current lyric line
-    if (looksLyric(a) && !looksLyric(t)) {
-        return { line: a, songTitle: t || gSongTitle || "", songArtist: "", pattern: "artist" };
-    }
-    // generic: Title is a lyric line while we already know the song identity
+    if (kind === "qq") return detectQQ(t, a, al);
+    if (kind === "spotify") return detectSpotify(t, a);
+    if (kind === "netease") return null;  // standard now playing metadata: use system lyrics or online LRC
+    // other players: generic title-as-lyric fallback when we already know the song
     if (looksLyric(t) && gSongTitle && normText(gSongTitle) !== normText(t)) {
         return { line: t, songTitle: gSongTitle, songArtist: gSongArtist || "", pattern: "title" };
     }
@@ -393,7 +405,7 @@ function readNowPlaying() {
     album = dAlbum || mAlbum || null;
     if (gFieldsLogged !== (dTitle || "") + "|" + (dArtist || "") + "|" + (mTitle || "") + "|" + (mArtist || "")) {
         gFieldsLogged = (dTitle || "") + "|" + (dArtist || "") + "|" + (mTitle || "") + "|" + (mArtist || "");
-        say("fields meta(t=" + (mTitle || "-") + " a=" + (mArtist || "-") + " al=" + (mAlbum || "-") + ") dict(t=" + (dTitle || "-") + " a=" + (dArtist || "-") + " al=" + (dAlbum || "-") + ")");
+        say("fields player=" + playerKind(bundle) + " meta(t=" + (mTitle || "-") + " a=" + (mArtist || "-") + " al=" + (mAlbum || "-") + ") dict(t=" + (dTitle || "-") + " a=" + (dArtist || "-") + " al=" + (dAlbum || "-") + ")");
     }
     if (mc) {
         if (!title && has(mc, "nowPlayingTitle")) title = S(Q(mc, "nowPlayingTitle"));
@@ -412,29 +424,29 @@ function readNowPlaying() {
 function updateSongIdentity(info) {
     const t = String(info.title || "").trim(), a = String(info.artist || "").trim();
     if (!t) return;
-    const st = splitSongFromArtist(a, t, info.album || "");
-    if (st && st.songTitle) {
-        if (gSongTitle !== st.songTitle || gSongArtist !== st.songArtist) {
-            gSongTitle = st.songTitle; gSongArtist = st.songArtist || ""; gSongDur = info.duration || 0;
-            gSongSeenAt = Date.now() / 1000; gSongBundle = info.bundle || null;
+    const kind = playerKind(info.bundle);
+    const now = Date.now() / 1000;
+    if (kind === "qq") {
+        const st = splitSongFromArtist(a, t, info.album || "");
+        if (st && st.songTitle) {
+            if (gSongTitle !== st.songTitle || gSongArtist !== (st.songArtist || "")) {
+                gSongTitle = st.songTitle; gSongArtist = st.songArtist || ""; gSongDur = info.duration || 0;
+                gSongSeenAt = now; gSongBundle = info.bundle || null;
+            }
         }
         return;
     }
-    if (looksLyric(a) && !looksLyric(t)) {
-        if (gSongTitle !== t || gSongArtist !== "") {
-            gSongTitle = t; gSongArtist = ""; gSongDur = info.duration || 0;
-            gSongSeenAt = Date.now() / 1000; gSongBundle = info.bundle || null;
+    if (kind === "spotify") {
+        const artist = looksLyric(a) ? "" : a;
+        if (gSongTitle !== t || gSongArtist !== artist) {
+            gSongTitle = t; gSongArtist = artist; gSongDur = info.duration || 0;
+            gSongSeenAt = now; gSongBundle = info.bundle || null;
         }
         return;
-    }
-    if (isMetaTitle(t) || looksLyric(t)) {
-        // a lyric line sits in Title: do not overwrite a known song identity with it
-        if (!gSongTitle) return;
-        if (normText(gSongTitle) !== normText(t)) return;
     }
     if (gSongTitle !== t || gSongArtist !== a || gSongBundle !== info.bundle) {
         gSongTitle = t; gSongArtist = a; gSongDur = info.duration || 0;
-        gSongSeenAt = Date.now() / 1000; gSongBundle = info.bundle || null;
+        gSongSeenAt = now; gSongBundle = info.bundle || null;
     }
 }
 function ensureSongLyrics(now) {

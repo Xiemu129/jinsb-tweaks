@@ -65,30 +65,59 @@ function looksLyric(v) {
     if (!t || t.length < 4) return false;
     if (isMetaTitle(t)) return true;
     if (/[\/&]|feat\.| ft\./i.test(t)) return false;
-    if (t.indexOf(" - ") >= 0) return false;
+    if (t.indexOf(" - ") >= 0 || t.indexOf(" — ") >= 0 || t.indexOf(" – ") >= 0) return false;
     if (/[，。！？]/.test(t)) return true;
     if (cjkCount(t) >= 8) return true;
     const words = t.split(/\s+/).filter(Boolean);
     if (words.length >= 5 && t.length >= 20) return true;
     return false;
 }
+function parseArtistTitle(a) {
+    const s = String(a || "");
+    let parts = null, kind = "";
+    if (s.indexOf(" — ") >= 0) { parts = s.split(" — "); kind = "dash"; }
+    else if (s.indexOf(" – ") >= 0) { parts = s.split(" – "); kind = "dash"; }
+    else if (s.indexOf(" - ") >= 0) { parts = s.split(" - "); kind = "dash"; }
+    else if (s.indexOf("/") >= 0) { parts = s.split("/"); kind = "slash"; }
+    else return null;
+    parts = parts.map(x => String(x || "").trim()).filter(Boolean);
+    if (parts.length < 2) return null;
+    return { parts: parts, kind: kind };
+}
+function splitSongFromArtist(a, title, album) {
+    const pt = parseArtistTitle(a);
+    if (!pt) return null;
+    const nt = normText(title), alb = normText(album), known = normText(gSongTitle || gLiveSong || "");
+    if (pt.parts.length === 2) {
+        const p0 = pt.parts[0], p1 = pt.parts[1];
+        const s0 = normText(p0), s1 = normText(p1);
+        let c0 = 0, c1 = 0;
+        if (known) { if (s0 === known) c0 += 3; if (s1 === known) c1 += 3; }
+        if (nt) { if (s0 === nt) c0 += 2; if (s1 === nt) c1 += 2; }
+        if (alb) { if (s0 && alb.indexOf(s0) >= 0) c0 += 2; if (s1 && alb.indexOf(s1) >= 0) c1 += 2; }
+        if (pt.kind === "slash") c1 += 1; else c0 += 1;
+        return c0 >= c1 ? { songTitle: p0, songArtist: p1 } : { songTitle: p1, songArtist: p0 };
+    }
+    return { songTitle: pt.parts[pt.parts.length - 1], songArtist: pt.parts.slice(0, -1).join("/") };
+}
 function detectLive(info) {
-    const t = info.title || "", a = info.artist || "", al = info.album || "";
-    if (looksLyric(a) && !looksLyric(t)) {
-        return { line: a, songTitle: t, songArtist: "", pattern: "artist" };
-    }
-    if (looksLyric(al) && !looksLyric(t)) {
-        return { line: al, songTitle: t, songArtist: a || "", pattern: "album" };
-    }
-    if (a.indexOf("/") >= 0) {
-        const i = a.lastIndexOf("/");
-        const origTitle = a.slice(i + 1).trim(), origArtist = a.slice(0, i).trim();
-        const nt = normText(t), no = normText(origTitle);
-        const sameSong = !!(gSongTitle && origTitle && no === normText(gSongTitle));
-        const looksTitle = !!(nt && no && (nt === no || (cjkCount(origTitle) >= 3 && nt.indexOf(no) >= 0)));
-        if (origTitle && (looksLyric(t) || looksTitle || sameSong)) {
-            return { line: looksTitle ? null : t, songTitle: origTitle, songArtist: origArtist, pattern: "title" };
+    const t = String(info.title || "").trim();
+    const a = String(info.artist || "").trim();
+    const al = String(info.album || "").trim();
+    // QQ Music style: Title = current lyric line, Artist = "song — artist" or "artist/song"
+    const st = splitSongFromArtist(a, t, al);
+    if (st && st.songTitle) {
+        const no = normText(st.songTitle), nt = normText(t);
+        const sameSong = !!(gSongTitle && no === normText(gSongTitle)) ||
+            !!(gLiveSong && no === normText(gLiveSong));
+        const looksTitle = !!(nt && no && (nt === no || (cjkCount(st.songTitle) >= 3 && nt.indexOf(no) >= 0)));
+        if (looksLyric(t) || looksTitle || sameSong) {
+            return { line: looksTitle ? null : t, songTitle: st.songTitle, songArtist: st.songArtist, pattern: "title" };
         }
+    }
+    // Spotify with a lyrics plugin: Title = song, Artist = current lyric line
+    if (looksLyric(a) && !looksLyric(t) && !parseArtistTitle(a)) {
+        return { line: a, songTitle: t, songArtist: "", pattern: "artist" };
     }
     return null;
 }
@@ -375,10 +404,23 @@ function readNowPlaying() {
              rate: isFinite(rate) ? rate : 1, playing: isPlaying, artData, bundle, time: Date.now() / 1000 };
 }
 function updateSongIdentity(info) {
-    const t = info.title || "", a = info.artist || "";
+    const t = String(info.title || "").trim(), a = String(info.artist || "").trim();
     if (!t || isMetaTitle(t)) return;
-    // some players put the current lyric line into Title and "artist/title" into Artist
-    if (a.indexOf("/") >= 0 && gSongTitle && normText(a).indexOf(normText(gSongTitle)) >= 0) return;
+    const st = splitSongFromArtist(a, t, info.album || "");
+    if (st && st.songTitle) {
+        if (gSongTitle !== st.songTitle || gSongArtist !== st.songArtist) {
+            gSongTitle = st.songTitle; gSongArtist = st.songArtist; gSongDur = info.duration || 0;
+            gSongSeenAt = Date.now() / 1000; gSongBundle = info.bundle || null;
+        }
+        return;
+    }
+    if (looksLyric(a) && !looksLyric(t)) {
+        if (gSongTitle !== t || gSongArtist !== "") {
+            gSongTitle = t; gSongArtist = ""; gSongDur = info.duration || 0;
+            gSongSeenAt = Date.now() / 1000; gSongBundle = info.bundle || null;
+        }
+        return;
+    }
     if (gSongTitle !== t || gSongArtist !== a || gSongBundle !== info.bundle) {
         gSongTitle = t; gSongArtist = a; gSongDur = info.duration || 0;
         gSongSeenAt = Date.now() / 1000; gSongBundle = info.bundle || null;

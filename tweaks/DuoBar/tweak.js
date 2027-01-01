@@ -1,4 +1,4 @@
-const ring = true, build = 'Ring 1.1.19';
+const ring = true, build = 'Ring 1.1.20';
 // Template images let UIKit apply the status bar tint independently of battery color.
 const width = ring ? 34 : 62, height = ring ? 34 : 22, scale = 3;
 function word(n) { return [n>>>24,n>>>16&255,n>>>8&255,n&255]; }
@@ -780,9 +780,15 @@ const watching=hook('_UIBatteryView','didMoveToWindow',(battery,orig)=>{
     after(.18,()=>{ if (enabled && session===generation) refresh(); });
   });
 });
-onPrefs(()=>{ if (enabled) { settings(); refresh(); } });
-onSwitch(toggle);
-toggle(true);
+let jinsbOn=true;
+function syncEnabled() {
+  const on=jinsbOn && Boolean(pref('enabled') ?? true);
+  if (on!==enabled) toggle(on);
+  else if (on) { settings(); refresh(); }
+}
+onPrefs(syncEnabled);
+onSwitch(on=>{ jinsbOn=!!on; syncEnabled(); });
+syncEnabled();
 let probe=0;
 every(.4,()=>{
   if (!enabled) return;

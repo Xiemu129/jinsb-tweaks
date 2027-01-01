@@ -1,7 +1,7 @@
 {
   "id": "com.xiemu.notisland",
   "name": "Notisland",
-  "version": "1.0",
+  "version": "1.0.1",
   "author": "YangJiiii",
   "section": "系统",
   "description": "在灵动岛中显示通知：左侧应用图标、右侧应用名，展开时显示标题和内容。点击可打开该通知。",
@@ -83,7 +83,7 @@
       "key": "nowText",
       "title": "展开时右侧文字",
       "kind": "text",
-      "default": "now"
+      "default": "现在"
     },
     {
       "key": "test",

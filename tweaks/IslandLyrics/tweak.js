@@ -118,11 +118,15 @@ function detectQQ(t, a, al) {
     if (isSongName) return { line: null, songTitle: songTitle, songArtist: songArtist, pattern: "qq-title" };
     return { line: t, songTitle: songTitle, songArtist: songArtist, pattern: "qq-title" };
 }
-function detectSpotify(t, a) {
+function detectSpotify(t, a, bundle) {
     if (!a) return null;
     const nt = normText(t), na = normText(a);
-    if (nt && na && na.indexOf(nt) >= 0) return null;
-    if (looksLyric(a)) return { line: a, songTitle: t || gSongTitle || "", songArtist: "", pattern: "spotify-artist" };
+    if (nt && na && (na === nt || na.indexOf(nt) >= 0)) return null;
+    if (nt && na && nt.indexOf(na) >= 0) return null;   // artist name appears in the title: real artist, not a lyric line
+    const patched = String(bundle || "") === "app.rainbow4409.lilac5094";
+    if (patched || looksLyric(a)) {
+        return { line: a, songTitle: t || gSongTitle || "", songArtist: "", pattern: "spotify-artist" };
+    }
     return null;
 }
 function detectLive(info) {
@@ -131,7 +135,7 @@ function detectLive(info) {
     const a = String(info.artist || "").trim();
     const al = String(info.album || "").trim();
     if (kind === "qq") return detectQQ(t, a, al);
-    if (kind === "spotify") return detectSpotify(t, a);
+    if (kind === "spotify") return detectSpotify(t, a, info.bundle);
     if (kind === "netease") return null;  // standard now playing metadata: use system lyrics or online LRC
     // other players: generic title-as-lyric fallback when we already know the song
     if (looksLyric(t) && gSongTitle && normText(gSongTitle) !== normText(t)) {

@@ -25,14 +25,14 @@
    "icon": "icons/com.xiemu.duobar-dark.png"
   },
   {
-   "id": "com.nexium.homebar",
+   "id": "com.xiemu.homebar",
    "name": "HomeBar 手势条",
    "version": "1.1.2",
-   "author": "nexium",
+   "author": "F1Z",
    "description": "仅在 App 内常驻显示底部手势条，尺寸和位置跟随系统。支持自定义颜色、渐变样式、流光动画和不透明度。",
    "section": "界面美化",
-   "file": "packages/com.nexium.homebar-1.1.2.json",
-   "sha256": "84c4fbfd2883091ed9e3e3ef82b40cae733d27fef654aa7d066cbd18bdc42b0d"
+   "file": "packages/com.xiemu.homebar-1.1.2.json",
+   "sha256": "199fa175bae5831456757f81dfb4aac84777a01c089bcff66b713bf9d71cc16b"
   }
  ],
  "icon": "icons/f1z-repo.jpg"

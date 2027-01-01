@@ -1,8 +1,8 @@
 {
-  "id": "com.nexium.homebar",
+  "id": "com.xiemu.homebar",
   "name": "HomeBar 手势条",
   "version": "1.1.2",
-  "author": "nexium",
+  "author": "F1Z",
   "description": "仅在 App 内常驻显示底部手势条，尺寸和位置跟随系统。支持自定义颜色、渐变样式、流光动画和不透明度。",
   "section": "界面美化",
   "prefs": [

@@ -572,12 +572,16 @@ function onFrameInScene(self, orig, view) {
         if (!isNowPlayingId(id)) return result;
         if (apertureCompact() === false) {
             gElement = self;
+            gWasExpanded = true;
+            gLabelFrameSig = "";
             setLabelVisible(false);
             return result;
         }
         const mode = layoutModeOf(self);
         if (isFinite(mode) && mode !== 2) {
             gElement = self;
+            gWasExpanded = true;
+            gLabelFrameSig = "";
             setLabelVisible(false);
             const mk = "frame:" + mode;
             if (gModeLogged !== mk) { gModeLogged = mk; say("element mode=" + mode + " not compact"); }
@@ -694,7 +698,16 @@ function tick() {
         }
         gHideAt = 0;
         const compact = apertureCompact();
-        if (compact === false) { setLabelVisible(false); return; }
+        if (compact === false) {
+            gWasExpanded = true;
+            setLabelVisible(false);
+            return;
+        }
+        if (gElement) {
+            const lm = layoutModeOf(gElement);
+            if (isFinite(lm) && lm !== 2) { setLabelVisible(false); return; }
+        }
+        if (gWasExpanded) { gWasExpanded = false; gLabelFrameSig = ""; }
         const now = Date.now() / 1000;
         const cur = info.elapsed + Math.max(0, now - info.time) * (info.rate || 1);
         const live = detectLive(info);
@@ -717,6 +730,7 @@ function tick() {
         }
         gDispLine = lyric;
         if (gLabel) {
+            if (gHost && gElement) attachLabel(gHost, gElement);
             applyLabelText();
             setLabelVisible(true);
         } else {

@@ -1,0 +1,5 @@
+Origin: https://dangdi.dev/jinsb/
+Package ID: com.yangjiii.island
+Version: 1.0
+Author: YangJiiii
+SHA-256 (package json): 73dd97b0125d63c11ca6b82195f0b6dd1fe410151ef3269c1a11629459662620

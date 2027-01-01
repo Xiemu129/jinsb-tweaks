@@ -790,7 +790,7 @@ function tick() {
             }
             lyric = pickLyric(rawLyrics, cur, info.duration);
             if (!lyric) {
-                if (gLiveSong && gLiveSong === (info.title || "") && now - gLiveAt < 25 && gDispLine) {
+                if (gLiveSong && gLiveSong === (info.title || "") && now - gLiveAt < 3600 && gDispLine) {
                     lyric = gDispLine; lyricSrc = "hold";
                 } else {
                     lyric = info.title || "正在播放";

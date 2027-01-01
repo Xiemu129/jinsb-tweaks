@@ -1,7 +1,7 @@
 {
  "id": "com.xiemu.islandlyrics",
  "name": "灵动岛歌词",
- "version": "0.3.0",
+ "version": "0.3.1",
  "author": "F1Z",
  "section": "灵动岛",
  "description": "在灵动岛显示当前播放歌曲的专辑封面、当前歌词和波形图标。",

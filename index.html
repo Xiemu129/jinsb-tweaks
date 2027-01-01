@@ -14,12 +14,7 @@ body { margin:0 auto; max-width:640px; padding:calc(40px + env(safe-area-inset-t
 h1 { font-size:28px; letter-spacing:-.6px; margin:0; line-height:1.25 }
 p { color:#aaaab0; margin:5px 0 0 }
 button { background:transparent; border:0; color:#eee; font:inherit; cursor:pointer; padding:0; border-radius:8px }
-#copy { display:flex; align-items:center; gap:12px; min-height:40px; background:#1c1c1e; padding:0 12px; margin-top:14px; font-size:14px; user-select:text }
-#copy:hover { background:#28282c }
-#copy:active { opacity:.7 }
-#copy svg { color:#bcbcc2 }
 #description { margin:6px 0 20px; overflow-wrap:anywhere }
-#feedback { font-size:14px; margin-top:6px }
 ul { list-style:none; padding:0; margin:24px 0 0 }
 li { display:flex; align-items:center; gap:14px; padding:16px 0; border-top:1px solid #262628; overflow-wrap:anywhere }
 li img { width:52px; height:52px; flex:none; border-radius:12px }
@@ -33,9 +28,6 @@ a { color:#ddd }
   small { color:#69696e }
   li { border-color:#e5e5ea }
   button, a { color:#1d1d1f }
-  #copy { background:#f2f2f7 }
-  #copy:hover { background:#e5e5ea }
-  #copy svg { color:#545459 }
 }
 </style>
 </head>
@@ -43,29 +35,12 @@ a { color:#ddd }
 <main>
 <h1>F1Z’s Repo</h1>
 <p id="description" hidden></p>
-<p>打开 JinSB → 源 → ＋，粘贴下方地址</p>
-<button id="copy" type="button" aria-label="复制插件源地址">
-<span id="url">https://xiemux.com/jinsb-tweaks/</span>
-<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-<rect x="6.5" y="6.5" width="11" height="11.5" rx="2.5"/><path d="M13 4v-.4A2 2 0 0 0 11 1.6H4A2 2 0 0 0 2 3.6V11a2 2 0 0 0 2 2h.3"/>
-</svg>
-</button>
-<div role="status" id="feedback"></div>
 <ul aria-label="插件列表"></ul>
 <p id="error" hidden>插件列表加载失败，<button id="retry">重新加载</button></p>
 <noscript><a href="repo.json">查看插件源文件</a></noscript>
 </main>
 <script>
 const select = s => document.querySelector(s);
-select('#copy').onclick = async () => {
-  const url = select('#url').textContent;
-  try {
-    await navigator.clipboard.writeText(url);
-    select('#feedback').textContent = '已复制源地址';
-  } catch {
-    window.prompt('请手动复制源地址', url);
-  }
-};
 async function loadSource() {
   select('#error').hidden = true;
   try {

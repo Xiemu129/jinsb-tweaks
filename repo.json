@@ -5,12 +5,12 @@
   {
    "id": "com.xiemu.ipaddock",
    "name": "iPad 程序坞",
-   "version": "3.0",
+   "version": "3.1",
    "author": "F1Z",
    "description": "在 iPhone 上开启 iPad 风格悬浮程序坞（含资源库、位置和左右图标数量控制）",
    "section": "程序坞",
-   "file": "packages/com.xiemu.ipaddock-3.0.json",
-   "sha256": "d475779a67cbb8bdbd505089b346f725e7397d5fe71fa7234f9a192aeb9cd87e",
+   "file": "packages/com.xiemu.ipaddock-3.1.json",
+   "sha256": "1d94a30f8fb5c06c6671f0457c8af87fc8199e8a687efb9c9e273a212fb236b2",
    "icon": "icons/com.xiemu.ipaddock.png"
   },
   {

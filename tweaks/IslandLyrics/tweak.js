@@ -277,6 +277,7 @@ let gSongTitle = "", gSongArtist = "", gSongDur = 0, gSongSeenAt = 0, gSongBundl
 let gDispLine = "", gShowLabel = false;
 let gLiveSong = "", gLiveAt = 0, gLastLoggedLine = "";
 let gMode = "", gPrevTitle = null, gPrevArtist = null, gTitleChanges = 0, gArtistChanges = 0;
+let gAutoExtra = 0, gBoostAt = 0;
 
 function mediaController() {
     const mcCls = K("SBMediaController");
@@ -673,8 +674,19 @@ function attachLabel(host, el) {
         const w = b ? num(b[2]) : 0, h = b ? num(b[3]) : 0;
         if (w > 0 && h > 0) {
             const cb = contentBottomOf(host);
-            let lh = 16;
-            let ly = Math.round((isFinite(cb) ? cb : 0) + 4);
+            const lh = 16;
+            const needBottom = cb + 3 + lh + 2;
+            if (cb > 0 && needBottom > h + 0.5) {
+                const nowS = Date.now() / 1000;
+                const target = Math.min(80, gAutoExtra + Math.ceil((needBottom - h) * 2));
+                if (target > gAutoExtra && nowS - gBoostAt > 0.8) {
+                    gAutoExtra = target;
+                    gBoostAt = nowS;
+                    gLabelFrameSig = "";
+                    requestIslandSizeRefresh();
+                }
+            }
+            let ly = Math.round(cb + 3);
             if (!(ly > 0)) ly = Math.max(0, h - 20);
             if (ly + lh > h - 2) ly = Math.max(0, h - 2 - lh);
             const lx = 12, lw = Math.max(40, w - 24);
@@ -755,12 +767,12 @@ function onPreferredOutsets(self, orig, mode, suggested, maximum) {
         if (Number(mode) !== 2) return base;
         if (!Array.isArray(base) || base.length < 4) return base;
         const userEh = npref("extraHeight", 0, 60), ew = npref("extraWidth", 0, 80);
-        const eh = userEh + 10;  // automatic padding so the lyric line sits clear of the artwork
+        const eh = userEh + 10 + gAutoExtra;  // automatic padding so the lyric line sits clear of the artwork
         const out = base.slice();
         out[2] = Number(out[2]) - eh;
         out[1] = Number(out[1]) - ew / 2;
         out[3] = Number(out[3]) - ew / 2;
-        const sig = mode + "|" + eh + "|" + ew + "|" + base.map(x => Math.round(Number(x))).join(",");
+        const sig = mode + "|" + eh + "|" + ew + "|" + gAutoExtra + "|" + base.map(x => Math.round(Number(x))).join(",");
         if (sig !== gOutsetsSig) {
             gOutsetsSig = sig;
             say("outsets mode=" + mode + " base=" + base.join(",") + " -> " + out.join(","));

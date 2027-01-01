@@ -1,7 +1,7 @@
 {
  "id": "com.xiemu.islandlyrics",
  "name": "LyricsIsland",
- "version": "0.8.0",
+ "version": "0.8.1",
  "author": "F1Z",
  "section": "灵动岛",
  "description": "在系统灵动岛里显示当前播放歌曲的实时歌词。",
@@ -9,12 +9,6 @@
   {
    "key": "enabled",
    "title": "启用灵动岛歌词",
-   "kind": "switch",
-   "default": true
-  },
-  {
-   "key": "onlineLyrics",
-   "title": "在线查询歌词",
    "kind": "switch",
    "default": true
   },

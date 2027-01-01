@@ -118,21 +118,27 @@ function detectQQ(t, a, al) {
     if (isSongName) return { line: null, songTitle: songTitle, songArtist: songArtist, pattern: "qq-title" };
     return { line: t, songTitle: songTitle, songArtist: songArtist, pattern: "qq-title" };
 }
-function detectSpotify(t, a, bundle) {
+function detectSpotify(t, a) {
     if (!a) return null;
     const nt = normText(t), na = normText(a);
     if (nt && na && (na === nt || na.indexOf(nt) >= 0)) return null;
-    if (nt && na && nt.indexOf(na) >= 0) return null;   // artist name appears in the title: real artist, not a lyric line
-    const patched = String(bundle || "") === "app.rainbow4409.lilac5094";
-    if (patched || looksLyric(a)) {
+    if (nt && na && nt.indexOf(na) >= 0) return null;
+    if (gMode === "artist" || (looksLyric(a) && !looksLyric(t))) {
         return { line: a, songTitle: t || gSongTitle || "", songArtist: "", pattern: "spotify-artist" };
     }
     return null;
 }
 function detectNetEase(t, a, al) {
     if (!t) return null;
-    // NetEase may write the current lyric line into Title, Artist or Album
-    if (looksLyric(t) && gSongTitle && normText(gSongTitle) !== normText(t)) {
+    const nt = normText(t), na = normText(a), nk = normText(gSongTitle || "");
+    const titleIsSong = !!(nt && nk && (nt === nk || (cjkCount(gSongTitle || "") >= 3 && nt.indexOf(nk) >= 0)));
+    if (gMode === "artist" && a && !(na && nt && (na === nt || na.indexOf(nt) >= 0))) {
+        return { line: a, songTitle: t, songArtist: "", pattern: "netease-artist" };
+    }
+    if (gMode === "title" && t && !titleIsSong) {
+        return { line: t, songTitle: gSongTitle || t, songArtist: gSongArtist || "", pattern: "netease-title" };
+    }
+    if (looksLyric(t) && gSongTitle && normText(gSongTitle) !== nt) {
         return { line: t, songTitle: gSongTitle, songArtist: gSongArtist || "", pattern: "netease-title" };
     }
     if (looksLyric(a) && !looksLyric(t)) {
@@ -143,19 +149,45 @@ function detectNetEase(t, a, al) {
     }
     return null;
 }
+
 function detectLive(info) {
     const kind = playerKind(info.bundle);
     const t = String(info.title || "").trim();
     const a = String(info.artist || "").trim();
     const al = String(info.album || "").trim();
+    if (!t) return null;
+    const st = splitSongFromArtist(a, t, al);
+    if (st && st.songTitle) return detectQQ(t, a, al);   // artist encodes "song — artist": title is the lyric line
+    const nt = normText(t), na = normText(a), nk = normText(gSongTitle || "");
+    // behavior first: which field changes line by line in this song?
+    if (gMode === "artist" && a && !(na && nt && (na === nt || na.indexOf(nt) >= 0))) {
+        return { line: a, songTitle: t || gSongTitle || "", songArtist: "", pattern: "artist" };
+    }
+    if (gMode === "title" && t && !(nk && nt === nk)) {
+        return { line: t, songTitle: gSongTitle || t, songArtist: gSongArtist || "", pattern: "title" };
+    }
     if (kind === "qq") return detectQQ(t, a, al);
-    if (kind === "spotify") return detectSpotify(t, a, info.bundle);
+    if (kind === "spotify") return detectSpotify(t, a);
     if (kind === "netease") return detectNetEase(t, a, al);
-    // other players: generic title-as-lyric fallback when we already know the song
-    if (looksLyric(t) && gSongTitle && normText(gSongTitle) !== normText(t)) {
+    if (gMode === "artist" && a) return { line: a, songTitle: t || gSongTitle || "", songArtist: "", pattern: "artist" };
+    if (looksLyric(t) && gSongTitle && nk !== nt) {
         return { line: t, songTitle: gSongTitle, songArtist: gSongArtist || "", pattern: "title" };
     }
     return null;
+}
+function updatePlaybackMode(info) {
+    const t = String(info.title || ""), a = String(info.artist || "");
+    if (gPrevTitle === null) { gPrevTitle = t; gPrevArtist = a; return; }
+    if (t !== gPrevTitle && a === gPrevArtist) {
+        gTitleChanges++; gArtistChanges = 0;
+        if (gTitleChanges >= 2) gMode = "title";
+    } else if (t === gPrevTitle && a !== gPrevArtist) {
+        gArtistChanges++; gTitleChanges = 0;
+        if (gArtistChanges >= 2) gMode = "artist";
+    } else if (t !== gPrevTitle && a !== gPrevArtist) {
+        gTitleChanges = 0; gArtistChanges = 0; gMode = "";
+    }
+    gPrevTitle = t; gPrevArtist = a;
 }
 function matchSong(s, title, artist, duration) {
     let ts = 0, as = 0, ds = 0;
@@ -244,6 +276,7 @@ let gLyricCache = {}, gLyricTry = {}, gLyricKey = "", gLyricRaw = null;
 let gSongTitle = "", gSongArtist = "", gSongDur = 0, gSongSeenAt = 0, gSongBundle = null;
 let gDispLine = "", gShowLabel = false;
 let gLiveSong = "", gLiveAt = 0, gLastLoggedLine = "";
+let gMode = "", gPrevTitle = null, gPrevArtist = null, gTitleChanges = 0, gArtistChanges = 0;
 
 function mediaController() {
     const mcCls = K("SBMediaController");
@@ -423,7 +456,7 @@ function readNowPlaying() {
     album = dAlbum || mAlbum || null;
     if (gFieldsLogged !== (dTitle || "") + "|" + (dArtist || "") + "|" + (mTitle || "") + "|" + (mArtist || "")) {
         gFieldsLogged = (dTitle || "") + "|" + (dArtist || "") + "|" + (mTitle || "") + "|" + (mArtist || "");
-        say("fields player=" + playerKind(bundle) + " meta(t=" + (mTitle || "-") + " a=" + (mArtist || "-") + " al=" + (mAlbum || "-") + ") dict(t=" + (dTitle || "-") + " a=" + (dArtist || "-") + " al=" + (dAlbum || "-") + ")");
+        say("fields player=" + playerKind(bundle) + " bundle=" + (bundle || "-") + " meta(t=" + (mTitle || "-") + " a=" + (mArtist || "-") + " al=" + (mAlbum || "-") + ") dict(t=" + (dTitle || "-") + " a=" + (dArtist || "-") + " al=" + (dAlbum || "-") + ")");
     }
     if (mc) {
         if (!title && has(mc, "nowPlayingTitle")) title = S(Q(mc, "nowPlayingTitle"));
@@ -823,6 +856,7 @@ function tick() {
         }
         gHideAt = 0;
         const now = Date.now() / 1000;
+        updatePlaybackMode(info);
         const cur = info.elapsed + Math.max(0, now - info.time) * (info.rate || 1);
         const live = detectLive(info);
         let rawLyrics = info.lyrics || null, lyricSrc = rawLyrics ? "np" : "none";

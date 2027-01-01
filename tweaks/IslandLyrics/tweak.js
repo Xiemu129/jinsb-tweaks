@@ -83,10 +83,11 @@ function detectLive(info) {
     if (a.indexOf("/") >= 0) {
         const i = a.lastIndexOf("/");
         const origTitle = a.slice(i + 1).trim(), origArtist = a.slice(0, i).trim();
-        const sameSong = !!(gSongTitle && origTitle && normText(origTitle) === normText(gSongTitle));
-        if (origTitle && (looksLyric(t) || t === origTitle || sameSong)) {
-            const reverted = (t === origTitle);
-            return { line: reverted ? null : t, songTitle: origTitle, songArtist: origArtist, pattern: "title" };
+        const nt = normText(t), no = normText(origTitle);
+        const sameSong = !!(gSongTitle && origTitle && no === normText(gSongTitle));
+        const looksTitle = !!(nt && no && (nt === no || (cjkCount(origTitle) >= 3 && nt.indexOf(no) >= 0)));
+        if (origTitle && (looksLyric(t) || looksTitle || sameSong)) {
+            return { line: looksTitle ? null : t, songTitle: origTitle, songArtist: origArtist, pattern: "title" };
         }
     }
     return null;
@@ -177,7 +178,7 @@ let gBundleId = null;
 let gLyricCache = {}, gLyricTry = {}, gLyricKey = "", gLyricRaw = null;
 let gSongTitle = "", gSongArtist = "", gSongDur = 0, gSongSeenAt = 0, gSongBundle = null;
 let gDispLine = "", gShowLabel = false;
-let gLiveSong = "", gLiveAt = 0;
+let gLiveSong = "", gLiveAt = 0, gLastLoggedLine = "";
 
 function mediaController() {
     const mcCls = K("SBMediaController");
@@ -779,6 +780,10 @@ function tick() {
                     lyricSrc = "hold";
                 }
             }
+        }
+        if (lyric !== gLastLoggedLine) {
+            gLastLoggedLine = lyric;
+            say("line t=" + cur.toFixed(1) + " src=" + lyricSrc + " title=" + (info.title || "-") + " artist=" + (info.artist || "-") + " => " + lyric);
         }
         gDispLine = lyric;
         if (gLabel) applyLabelText();
